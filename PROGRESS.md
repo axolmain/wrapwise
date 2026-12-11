@@ -10,6 +10,9 @@
 - Planner UI in four stages (Gifts, Paper, Cut plan, Wrap), from the
   prototype's design, with a step-by-step 3D guide for every shape: cut,
   fold lines shown just before each fold, scrubber, speed control, Play all.
+- Box ends fold one side at a time (left, then right, then top, then
+  bottom), and a tube's first two pleats fold slowly on their own before the
+  rest follow, so the hardest steps are easy to follow.
 - Saved plans in localStorage, with migration from the first version.
 - Name and description from one config file (`src/brand.ts`).
 - Landing page with a live 3D demo for a box the visitor types in, a sample

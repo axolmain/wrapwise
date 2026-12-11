@@ -64,14 +64,14 @@ export function lessons(plan: Plan, placement: Placement): Lesson[] {
         `Fold the last ${tuck} of the right edge under for a clean line. Pull it over so it overlaps the left edge, and tape the seam.`,
         'Press along the seam so the folded edge lies flat.')
       add('tuck', 'Tuck in the sides',
-        'Face one open end. Push the two side flaps in against the end of the box. The top and bottom flaps fold into points.',
-        'Crease each diagonal fold with a fingernail so it stays put.')
+        'Face one open end. Push the left side flap in flat against the end of the box: the paper above and below it folds in along two diagonals. Crease them, then do the same with the right side flap.',
+        'Do one side at a time, and crease each diagonal with a fingernail before moving on.')
       const lap = 2 * o.endFlap - l.b
       add('flaps', 'Fold the flaps',
-        `Fold the top flap down and crease it along the box edge. Fold the bottom flap up over it${lap > 0 ? `, overlapping by about ${m(lap)},` : ''} and tape it.`,
+        `Fold the top flap down and crease it along the box edge. Then fold the bottom flap up over it${lap > 0 ? `, overlapping by about ${m(lap)},` : ''} and tape it.`,
         'If a flap sticks out past the edge, turn the extra under before taping.')
       add('other', 'Close the other end',
-        'Turn the box round and do the same at the other end: sides in, top flap down, bottom flap up, tape. Then turn the box the right way up.',
+        'Turn the box round and do the same at the other end, in the same order: left side in, right side in, top flap down, bottom flap up, tape. Then turn the box the right way up.',
         'The seam ends up underneath, out of sight.')
       break
     }
@@ -82,8 +82,8 @@ export function lessons(plan: Plan, placement: Placement): Lesson[] {
         'Line the gift up with the near edge so the paper rolls on straight.')
       roll()
       add('pleat', 'Pleat the first end',
-        'At the end facing you, fold a small section of the overhang in toward the centre. Fold the next section over it, and keep going all the way round.',
-        'Fold every pleat the same way round, like a fan.')
+        'At the end facing you, pinch a small section of the overhang and fold it in to the centre. Fold the next section in so it overlaps the first, and keep going round, one pleat at a time, until the end is closed.',
+        'Fold every pleat the same way round, like a fan, and hold the first ones down with a thumb.')
       add('cap', 'Pleat the other end',
         'Turn it round and pleat the other end the same way. Put a sticker or tape over the centre of each end, where the pleats meet.',
         'Press the pleats flat before you stick them down.')
