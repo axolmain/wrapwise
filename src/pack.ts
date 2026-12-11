@@ -5,7 +5,7 @@
 //
 // Coordinates: x runs along the paper's length, y across its width.
 
-import type { WrapOption } from './wrap';
+import type { WrapOption } from './sizing';
 
 export interface PackItem {
   giftId: string;

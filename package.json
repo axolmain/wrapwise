@@ -1,5 +1,5 @@
 {
-  "name": "gift-wrap-planner",
+  "name": "wrapwise",
   "version": "0.1.0",
   "description": "Plan how to cut and fold wrapping paper for your gifts.",
   "scripts": {
@@ -11,13 +11,27 @@
   "license": "MIT",
   "type": "module",
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "private": true,
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.90.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "three": "^0.187.0"
   }
 }

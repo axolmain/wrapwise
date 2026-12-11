@@ -1,0 +1,203 @@
+/* Landing page. Colours, type and form fields come from the planner (index.css). */
+
+.lp-wrap { max-width: 1240px; margin-inline: auto; padding-inline: clamp(22px, 5vw, 64px); }
+
+.lp-header {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 26px clamp(22px, 5vw, 64px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lp-link {
+  font-weight: 640;
+  font-size: 15.5px;
+  color: var(--ink);
+  padding: 11px 18px;
+  border: 1px solid var(--input-line);
+  border-radius: 12px;
+  transition: border-color .18s, background .18s;
+}
+.lp-link:hover { border-color: #b5afa5; background: #fff; }
+
+.lp-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 28px;
+  border-radius: 14px;
+  background: var(--button);
+  color: #fff;
+  font-weight: 680;
+  font-size: 17px;
+  letter-spacing: -.01em;
+  box-shadow: 0 1px 0 #a92f15, 0 8px 22px -10px #d7402099;
+  transition: background .18s, transform .18s;
+}
+.lp-cta:hover { background: #c0361a; }
+.lp-cta:active { transform: translateY(1px); }
+
+/* Hero: the promise on the left, the product doing it on the right. */
+.lp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
+  padding-top: clamp(12px, 3vw, 40px);
+}
+.hero-copy h1 {
+  font-size: clamp(54px, 7.4vw, 104px);
+  font-weight: 520;
+  line-height: .94;
+  letter-spacing: -.05em;
+}
+.hero-lede {
+  max-width: 30em;
+  margin: 28px 0 34px;
+  font-size: clamp(17px, 1.45vw, 19.5px);
+  line-height: 1.55;
+  color: #48443f;
+}
+.hero-note { margin-top: 16px; font-size: 14.5px; color: var(--secondary); }
+
+.demo { background: var(--muted); border-radius: 30px; padding: 10px; }
+.demo-stage {
+  position: relative;
+  height: clamp(300px, 34vw, 430px);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle, #e5e0d8 1px, transparent 1.3px) 0 0 / 22px 22px,
+    #faf8f4;
+  overflow: hidden;
+}
+.demo-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.demo-fallback { position: absolute; inset: 0; margin: auto; width: 46%; }
+.demo-caption {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  color: #4b4741;
+  pointer-events: none;
+}
+.demo-caption strong { font-weight: 680; color: var(--ink); margin-right: 4px; }
+.demo-toggle {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+}
+.demo-toggle:hover { background: #000; }
+.demo-form { padding: 20px 14px 12px; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.demo-head h2 { font-size: 22px; font-weight: 560; letter-spacing: -.03em; }
+.demo-head .units { position: static; align-self: center; padding: 0; }
+.demo-head .units > span { display: none; }
+.demo-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.demo-fields .input-wrap { background: #fff; }
+.demo-result { margin-top: 16px; font-size: 16px; line-height: 1.5; color: #48443f; min-height: 3em; }
+.demo-result strong { color: var(--accent-text); font-weight: 720; white-space: nowrap; }
+
+/* Section breaks are drawn as cut lines, the same red dashes as the cut plan. */
+.cut-divider {
+  position: relative;
+  max-width: 1240px;
+  margin: clamp(64px, 9vw, 120px) auto;
+  height: 0;
+  border-top: 2px dashed #e46a4c;
+  opacity: .85;
+}
+.cut-divider svg {
+  position: absolute;
+  top: -11px;
+  left: clamp(22px, 5vw, 64px);
+  padding-inline: 8px;
+  box-sizing: content-box;
+  background: var(--surface);
+  color: var(--accent);
+  transform: scaleX(-1);
+}
+
+.lp-h2 { font-size: clamp(34px, 3.8vw, 52px); font-weight: 540; line-height: 1.04; max-width: 16em; }
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(28px, 4vw, 56px);
+  margin-top: clamp(32px, 4vw, 52px);
+}
+.how-number {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 17px;
+}
+.how h3, .shapes h3 { margin: 18px 0 8px; font-size: 20px; font-weight: 680; letter-spacing: -.02em; }
+.how p, .shapes p, .savings-copy p, .closing p { font-size: 16.5px; line-height: 1.6; color: #55514b; max-width: 34em; }
+
+.savings { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.savings-copy p { margin-top: 20px; }
+.savings-figure { background: var(--muted); border-radius: 26px; padding: 14px 14px 20px; }
+.savings-figure .map-canvas { height: clamp(230px, 24vw, 300px); background: #fffefa; border-radius: 18px; }
+.savings-figure figcaption { margin: 16px 8px 0; font-size: 15px; line-height: 1.5; color: #55514b; }
+
+.shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 44px); margin-top: clamp(32px, 4vw, 52px); }
+.shapes img { height: 112px; width: auto; object-fit: contain; }
+/* The pictures have white backgrounds; let the page colour show through. */
+.shapes img, .closing-inner img { mix-blend-mode: multiply; }
+
+.closing { margin-top: clamp(80px, 10vw, 140px); background: var(--accent-soft); border-block: 1px solid #f7ddd2; }
+.closing-inner { display: flex; align-items: center; gap: clamp(28px, 6vw, 96px); padding-block: clamp(48px, 7vw, 88px); }
+.closing-inner img { width: clamp(150px, 20vw, 240px); flex-shrink: 0; }
+.closing p { margin: 18px 0 30px; }
+
+.lp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 30px 40px;
+  font-size: 14px;
+  color: var(--secondary);
+}
+
+@media (max-width: 900px) {
+  .lp-hero, .savings { grid-template-columns: minmax(0, 1fr); }
+  .how { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .lp-header { padding-block: 18px; }
+  .lp-header .wordmark { font-size: 24px; }
+  .lp-header .wordmark svg { width: 34px; }
+  .lp-link { padding: 9px 13px; font-size: 14.5px; }
+  .demo { border-radius: 24px; padding: 6px; margin-inline: -8px; }
+  .demo-stage { height: 300px; border-radius: 19px; }
+  .demo-fields { gap: 8px; }
+  .demo-fields .input-wrap input { padding-inline: 10px; }
+  .demo-fields .input-wrap span { margin-right: 9px; }
+  .closing-inner { flex-direction: column; align-items: flex-start; }
+  .closing-inner img { width: 140px; }
+  .lp-cta { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-cta, .lp-link { transition: none; }
+}
+

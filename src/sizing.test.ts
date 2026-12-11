@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ballOption, bottleOption, boxOptions, cylinderOption, snapOption, wrapOptions } from './wrap';
+import { ballOption, bottleOption, boxOptions, cylinderOption, snapOption, wrapOptions } from './sizing';
 import { fitsAlone, pack } from './pack';
-import { fmt } from './format';
 
 const al = { overlap: 2, endExtra: 1 };
 
@@ -38,6 +37,27 @@ describe('cylinder and ball', () => {
     const o = ballOption({ id: 'b', name: '', kind: 'ball', d: 10 }, { overlap: 2, endExtra: 0 });
     expect(o.around).toBeCloseTo(Math.PI * 10);
     expect(o.along).toBeCloseTo(o.around);
+  });
+
+  it('wraps a ball like a sweet: a tube around its middle, pole to pole plus a tail at each end', () => {
+    const o = ballOption({ id: 'b', name: '', kind: 'ball', d: 20, style: 'candy' }, al);
+    expect(o.around).toBeCloseTo(Math.PI * 20 + 2);
+    // Tail: a quarter of the diameter (5), plus the end extra (1).
+    expect(o.layout).toEqual({ kind: 'ball', style: 'candy', d: 20, tail: 6 });
+    expect(o.along).toBeCloseTo(Math.PI * 10 + 12);
+  });
+
+  it('never leaves a tail too short to tie', () => {
+    const o = ballOption({ id: 'b', name: '', kind: 'ball', d: 6, style: 'candy' }, al);
+    expect(o.endFlap).toBeCloseTo(4 + 1);
+  });
+
+  it('keeps a candy ball adding up after snapping', () => {
+    const raw = ballOption({ id: 'b', name: '', kind: 'ball', d: 7.3, style: 'candy' }, al);
+    const o = snapOption(raw, 0.5);
+    const l = o.layout as Extract<typeof o.layout, { style: 'candy' }>;
+    expect(o.along).toBeCloseTo((Math.PI * 7.3) / 2 + 2 * l.tail);
+    expect(o.around - o.overlap).toBeCloseTo(Math.PI * 7.3);
   });
 });
 
@@ -129,21 +149,5 @@ describe('pack', () => {
     const [o] = boxOptions({ id: 'a', name: '', kind: 'box', l: 30, w: 20, h: 10 }, al);
     expect(fitsAlone(o, 42, 62)).toBe(true);
     expect(fitsAlone(o, 41, 62)).toBe(false);
-  });
-});
-
-describe('fmt', () => {
-  it('rounds cm to halves and inches to eighths', () => {
-    expect(fmt(12.26, 'cm')).toBe('12.5 cm');
-    expect(fmt(12.24, 'cm')).toBe('12 cm');
-    expect(fmt(10.375, 'in')).toBe('10 ⅜ in');
-    expect(fmt(0.5, 'in')).toBe('½ in');
-    expect(fmt(4, 'in')).toBe('4 in');
-  });
-
-  it('rounds sizes to cut up', () => {
-    expect(fmt(12.01, 'cm', true)).toBe('12.5 cm');
-    expect(fmt(10.01, 'in', true)).toBe('10 ⅛ in');
-    expect(fmt(10, 'in', true)).toBe('10 in');
   });
 });

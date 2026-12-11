@@ -15,7 +15,11 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { BallLayout, BottleLayout, BoxLayout, CylinderLayout, Unit, WrapOption } from './wrap';
+import type { BallLayout, BottleLayout, BoxLayout, CylinderLayout, WrapOption } from './sizing';
+import cartonFront from './assets/front.webp';
+import cartonSide from './assets/side.webp';
+import cartonTop from './assets/top.webp';
+import { roundGift } from './visual/objects';
 
 type Poly = [number, number][];
 type Pose = Record<string, number>;
@@ -417,9 +421,8 @@ function boxRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Real): 
 
   const g = eps * 0.8;
   const boxGeo = new THREE.BoxGeometry(a - 2 * g, b - 2 * g, c - 2 * g);
-  const box = new THREE.Mesh(boxGeo, mats.gift);
+  const box = new THREE.Mesh(boxGeo, cartonMaterials());
   box.castShadow = true;
-  box.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0x8a6a3c })));
   inner.add(box);
 
   ch.flip = flipChannel(paper, c + 2 * e);
@@ -545,10 +548,12 @@ function cylinderRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Re
   ch.rollL = (v) => left.forEach((g) => { g.rotation.z = -step * v; });
   ch.rollR = (v) => right.forEach((g) => { g.rotation.z = step * v; });
 
-  const cylGeo = new THREE.CylinderGeometry(rIn - eps, rIn - eps, h - 2 * eps, 48);
-  cylGeo.rotateX(HALF);
-  const gift = new THREE.Mesh(cylGeo, mats.gift);
-  gift.castShadow = true;
+  // A canister lying along z (the model stands along y, from 0 to 1).
+  const gift = new THREE.Group();
+  const can = shadowed(roundGift('tube', 2 * (rIn - eps), h - 2 * eps));
+  can.rotation.x = HALF;
+  can.position.z = -(h / 2 - eps);
+  gift.add(can);
   inner.add(gift);
 
   const stickers = ([1, -1] as const).map((sign) => {
@@ -627,12 +632,11 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
     paper.add(mesh);
   }
 
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R - eps, 48, 32), mats.gift);
-  ball.castShadow = true;
+  const ball = beachBall(R - eps);
   inner.add(ball);
 
   const ribbon = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.09, R * 0.04, 12, 32), mats.accent);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.12, R * 0.04, 12, 32), mats.accent);
   ring.rotation.x = HALF;
   ribbon.add(ring);
   for (const side of [-1, 1]) {
@@ -641,12 +645,17 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
     loop.rotation.y = HALF * 0.25 * side;
     ribbon.add(loop);
   }
-  ribbon.position.y = 2 * Rp + R * 0.05;
+  // The paper stops following the ball just short of the top, then rises as a
+  // collar, pinches into a neck where the ribbon goes, and fans out above it.
+  const thLim = Math.PI * 0.86;
+  const yLim = Rp * (1 - Math.cos(thLim));
+  const neckAt = R * 0.3, rNeck = R * 0.1;
+  ribbon.position.y = yLim + neckAt;
   inner.add(ribbon);
 
   const p = { wrap: 0, twist: 0 };
   const maxS = (S / 2) * Math.SQRT2;
-  const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), fan = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), fan = new THREE.Vector3(), gat = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const smooth = (x: number, lo: number, hi: number) => {
     const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
@@ -661,7 +670,7 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
     const key = `${p.wrap}|${p.twist}`;
     if (key === last) return;
     last = key;
-    const thMax = p.wrap * Math.PI;
+    const thMax = Math.min(p.wrap * Math.PI, thLim);
     const kUp = smooth(p.wrap, 0.3, 0.75);
     const kFan = smooth(p.wrap, 0.85, 1);
     const rMin = R * 0.06;
@@ -684,6 +693,16 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
       fan.set(Math.cos(phi) * (0.9 - 0.25 * p.twist), 1, Math.sin(phi) * (0.9 - 0.25 * p.twist)).normalize();
       dir.lerp(up, kUp).normalize().lerp(fan, kFan).normalize();
       tmp.addScaledVector(dir, over);
+      if (kFan > 0) {
+        // Gathered: up through the neck, then out in fluted ruffles.
+        const r0 = Rp * Math.sin(thLim);
+        const flute = 1 + 0.22 * Math.sin(phi * 14) * smooth(over, neckAt, neckAt * 2.5);
+        const rt = over < neckAt
+          ? r0 + (rNeck - r0) * smooth(over, 0, neckAt)
+          : (rNeck + (over - neckAt) * (0.55 - 0.15 * p.twist)) * flute;
+        const yt = yLim + over * (over < neckAt ? 1 : 0.85);
+        tmp.lerp(gat.set(rt * Math.cos(phi), yt, rt * Math.sin(phi)), kFan);
+      }
       const rr = Math.hypot(tmp.x, tmp.z);
       if (rr < rMin) {
         tmp.x = rr > 1e-9 ? (tmp.x * rMin) / rr : rMin * Math.cos(phi);
@@ -713,8 +732,8 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
     steps: [
       { dur: 2400, view: { az: 30, el: 55 }, moves: [{ ch: 'flip', to: 1, a: 0, b: 0.6 }, { ch: 'drop', to: 1, a: 0.6, b: 1 }] },
       { dur: 2600, view: { az: 30, el: 25 }, moves: [{ ch: 'wrap', to: 0.82 }] },
-      { dur: 2000, view: { az: 30, el: 22, zoom: 0.85 }, moves: [{ ch: 'wrap', to: 1 }] },
-      { dur: 2400, view: { az: 30, el: 20, zoom: 0.8 }, moves: [{ ch: 'twist', to: 1, a: 0, b: 0.6 }, { ch: 'ribbon', to: 1, a: 0.5, b: 1 }] },
+      { dur: 2000, view: { az: 30, el: 22, zoom: 1.15 }, moves: [{ ch: 'wrap', to: 1 }] },
+      { dur: 2400, view: { az: 30, el: 20, zoom: 1.05 }, moves: [{ ch: 'twist', to: 1, a: 0, b: 0.6 }, { ch: 'ribbon', to: 1, a: 0.5, b: 1 }] },
       { dur: 4000, view: { az: 30, el: 25 }, moves: [{ ch: 'spin', to: 1 }] },
     ],
   };
@@ -774,8 +793,22 @@ function bottleRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: numb
   const bottleGeo = new THREE.LatheGeometry(pts, 48);
   bottleGeo.rotateX(-HALF);
   bottleGeo.translate(0, C, h / 2);
-  const bottle = new THREE.Mesh(bottleGeo, new THREE.MeshStandardMaterial({ color: '#5b1a2a', roughness: 0.18, metalness: 0.1 }));
+  const bottle = new THREE.Mesh(bottleGeo, new THREE.MeshStandardMaterial({ color: '#213115', roughness: 0.16, metalness: 0.1 }));
   bottle.castShadow = true;
+  // A paper label on the body and foil over the cork.
+  const band = (from: number, to: number, grow: number, color: string, rough: number) => {
+    const ring: THREE.Vector2[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = from + ((to - from) * i) / 12;
+      ring.push(new THREE.Vector2(profile(a) - eps + grow, a));
+    }
+    const geo = new THREE.LatheGeometry(ring, 48);
+    geo.rotateX(-HALF);
+    geo.translate(0, C, h / 2);
+    bottle.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide })));
+  };
+  band(h * 0.18, h * 0.48, eps * 0.4, '#fcf2db', 0.85);
+  band(aN + (h - aN) * 0.2, h * 0.995, eps * 0.4, '#982233', 0.3);
   inner.add(bottle);
 
   const ribbon = new THREE.Group();
@@ -886,8 +919,157 @@ function bottleRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: numb
       { dur: 1300, view: { az: 35, el: 40 }, moves: [{ ch: 'drop', to: 1 }] },
       { dur: 3000, view: { az: 30, el: 30 }, moves: [{ ch: 'rollL', to: 1, a: 0, b: 0.6 }, { ch: 'rollR', to: 1, a: 0.35, b: 1 }] },
       { dur: 2400, view: { az: 20, el: 15, zoom: 0.7 }, moves: [{ ch: 'pleat', to: 1 }] },
-      { dur: 3800, view: { az: 30, el: 14, zoom: 0.9, ty: up }, moves: [{ ch: 'stand', to: 1, a: 0, b: 0.4 }, { ch: 'gather', to: 1, a: 0.42, b: 1 }] },
-      { dur: 2600, view: { az: 30, el: 16, zoom: 0.9, ty: up }, moves: [{ ch: 'ribbon', to: 1, a: 0, b: 0.45 }, { ch: 'fan', to: 1, a: 0.3, b: 1 }] },
+      { dur: 3800, view: { az: 30, el: 14, zoom: 1.2, ty: up }, moves: [{ ch: 'stand', to: 1, a: 0, b: 0.4 }, { ch: 'gather', to: 1, a: 0.42, b: 1 }] },
+      { dur: 2600, view: { az: 30, el: 16, zoom: 1.2, ty: up }, moves: [{ ch: 'ribbon', to: 1, a: 0, b: 0.45 }, { ch: 'fan', to: 1, a: 0.3, b: 1 }] },
+    ],
+  };
+}
+
+// ---------- ball, candy wrap ----------
+
+function candyRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number): Rig {
+  const L = o.layout as Extract<BallLayout, { style: 'candy' }>;
+  const R = (L.d * s) / 2, ov = o.overlap * s;
+  const W = o.around * s, len = o.along * s;
+  const size = Math.max(W, len);
+  // The tube's axis runs along z, on top of the paper's thickness.
+  const C = R + eps;
+  // Past each pole, the paper is pinched to `Rn` and tied `tT` out, then flares.
+  const Rn = R * 0.14, tT = R * 0.22, quarter = (Math.PI * R) / 2;
+  const sstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+
+  const world = new THREE.Group();
+  const paper = new THREE.Group();
+  world.add(paper);
+  // One sheet that bends as a whole. Across: from -πR (left edge) to πR + ov
+  // (right edge, which overlaps). Along: pole to pole and a tail each side.
+  const SX = 120, SZ = 96;
+  const geo = new THREE.PlaneGeometry(W, len, SX, SZ);
+  geo.rotateX(-HALF);
+  geo.translate(ov / 2, 0, 0);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const flat = Float32Array.from(pos.array as Float32Array);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, flat[i * 3] / tile, -flat[i * 3 + 2] / tile);
+  for (const m of [mats.inside, mats.outside]) {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    paper.add(mesh);
+  }
+
+  const ball = beachBall(R - eps);
+  world.add(ball);
+
+  const ribbons = ([1, -1] as const).map((side) => {
+    const ribbon = new THREE.Group();
+    const rr = Rn * 1.25 + eps * 3;
+    ribbon.add(new THREE.Mesh(new THREE.TorusGeometry(rr, R * 0.05, 10, 40), mats.accent));
+    for (const lr of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(R * 0.3, R * 0.045, 10, 32), mats.accent);
+      loop.rotation.x = HALF;
+      loop.rotation.y = lr * 0.35;
+      loop.position.set(lr * (rr + R * 0.27), 0, 0);
+      ribbon.add(loop);
+    }
+    ribbon.position.set(0, C, side * (R + tT));
+    world.add(ribbon);
+    return ribbon;
+  });
+
+  const p = { rollL: 0, rollR: 0, gatherF: 0, gatherB: 0, fan: 0 };
+  let last = '';
+  const reshape = () => {
+    const key = Object.values(p).join('|');
+    if (key === last) return;
+    last = key;
+    const thL = p.rollL * Math.PI;
+    const thR = p.rollR * (Math.PI + ov / R + 0.2);
+    const slope = 0.35 + 0.45 * p.fan;
+    for (let i = 0; i < pos.count; i++) {
+      const x = flat[i * 3], z = flat[i * 3 + 2];
+      // 1. Roll into a tube, as for a bottle.
+      const sign = x < 0 ? -1 : 1;
+      const r = C + (x > Math.PI * R ? eps * 2.5 * sstep(p.rollR * 4) : 0);
+      const lim = sign < 0 ? thL : thR;
+      const th = Math.abs(x) / r;
+      let cx: number, cy: number;
+      if (th <= lim) {
+        cx = r * Math.sin(sign * th);
+        cy = -r * Math.cos(th);
+      } else {
+        const rem = Math.abs(x) - r * lim;
+        cx = sign * (r * Math.sin(lim) + Math.cos(lim) * rem);
+        cy = -r * Math.cos(lim) + Math.sin(lim) * rem;
+      }
+      let zz = z;
+      // 2. Gather each end: the paper hugs the ball up to its pole, is pinched
+      // and tied just past it, then fans out into a tail.
+      const g = z >= 0 ? p.gatherF : p.gatherB;
+      if (g > 0) {
+        const a = Math.abs(z);
+        const rad = Math.hypot(cx, cy);
+        const phi = Math.atan2(cx, -cy);
+        let rt: number, at: number;
+        if (a <= quarter) {
+          const t = a / R;
+          rt = Math.max(R * Math.cos(t), Rn) + eps * 2;
+          at = R * Math.sin(t);
+        } else {
+          const t = a - quarter;
+          if (t <= tT) { rt = Rn + eps * 2; at = R + t; }
+          else {
+            // Uneven tips, as gathered paper never ends level.
+            const ragged = 1 - 0.16 * g * (0.5 + 0.5 * Math.sin(7 * phi + 0.6) * Math.cos(3 * phi));
+            const out = (t - tT) * ragged;
+            rt = Math.min(Rn + out * slope, C * 1.3);
+            at = R + tT + out / Math.sqrt(1 + slope * slope);
+          }
+        }
+        // Folds where the paper is squeezed in, deeper and less even in the tail.
+        const squeeze = 1 - Math.min(1, rt / C);
+        const tail = sstep((a - quarter - tT) / Math.max(R, 1e-6));
+        const amp = 0.22 * squeeze + 0.15 * tail;
+        const folds = 1 + g * amp * (Math.sin(14 * phi) * 0.8 + Math.sin(23 * phi + 1.3) * 0.2);
+        let k = (1 + (rt / rad - 1) * g) * folds;
+        const along = a + (at - a) * g;
+        // Never inside the ball.
+        if (along < R) k = Math.max(k, (Math.sqrt(R * R - along * along) + eps * 1.5) / rad);
+        cx *= k; cy *= k;
+        zz = Math.sign(z) * along;
+      }
+      pos.setXYZ(i, cx, C + cy, zz);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+  };
+
+  const ch: Record<string, (v: number) => void> = {
+    flip: flipChannel(paper, len),
+    drop: (v) => { ball.visible = v > 0.001; ball.position.y = C + (1 - v) * R * 4; },
+    rollL: (v) => { p.rollL = v; },
+    rollR: (v) => { p.rollR = v; },
+    gatherF: (v) => { p.gatherF = v; },
+    gatherB: (v) => { p.gatherB = v; },
+    fan: (v) => { p.fan = v; },
+    ribbonF: (v) => { ribbons[0].visible = v > 0.001; ribbons[0].scale.setScalar(Math.max(v, 0.001)); },
+    ribbonB: (v) => { ribbons[1].visible = v > 0.001; ribbons[1].scale.setScalar(Math.max(v, 0.001)); },
+    spin: (v) => { world.rotation.y = Math.PI * 2 * v; },
+  };
+
+  return {
+    group: world, paper, ch, creases: {}, updates: [reshape],
+    init: zeroInit(ch),
+    target: new THREE.Vector3(0, C, 0),
+    size,
+    steps: [
+      { dur: 1700, view: { az: 35, el: 55 }, moves: [{ ch: 'flip', to: 1 }] },
+      { dur: 1300, view: { az: 35, el: 40 }, moves: [{ ch: 'drop', to: 1 }] },
+      { dur: 3000, view: { az: 30, el: 30 }, moves: [{ ch: 'rollL', to: 1, a: 0, b: 0.6 }, { ch: 'rollR', to: 1, a: 0.35, b: 1 }] },
+      { dur: 3000, view: { az: 25, el: 20, zoom: 0.75 }, moves: [{ ch: 'gatherF', to: 1, a: 0, b: 0.65 }, { ch: 'ribbonF', to: 1, a: 0.6, b: 1 }] },
+      { dur: 3000, view: { az: 155, el: 20, zoom: 0.75 }, moves: [{ ch: 'gatherB', to: 1, a: 0, b: 0.65 }, { ch: 'ribbonB', to: 1, a: 0.6, b: 1 }] },
+      { dur: 4000, view: { az: 40, el: 25, zoom: 0.85 }, moves: [{ ch: 'fan', to: 1, a: 0, b: 0.4 }, { ch: 'spin', to: 1 }] },
     ],
   };
 }
@@ -1060,44 +1242,32 @@ function addCutting(rig: FullRig, sides: CutSides, s: number, mats: Mats, eps: n
 
 // ---------- textures and materials ----------
 
-function patternTexture(color: string): THREE.CanvasTexture {
+/** The wrapping paper's print: cream stars and dots on coral. */
+function patternTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 384;
   const g = c.getContext('2d')!;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(255,255,255,0.5)';
-  g.lineWidth = 9;
-  for (let i = -128; i < 256; i += 64) {
-    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke();
-  }
-  g.fillStyle = 'rgba(22,48,42,0.28)';
-  for (const [x, y] of [[16, 48], [48, 16], [80, 112], [112, 80]]) {
-    g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#eb533f';
+  g.fillRect(0, 0, 384, 384);
+  g.fillStyle = '#ffedcc';
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      g.save();
+      g.translate(i * 96 + 48, j * 96 + 48);
+      g.beginPath();
+      if ((i + j) % 2 === 0) {
+        g.rotate(0.22);
+        for (let k = 0; k <= 16; k++) {
+          g.lineTo(0, k % 2 ? 8 : k % 4 ? 22 : 32);
+          g.rotate(Math.PI / 8);
+        }
+      } else g.arc(0, 0, 7, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-function matTexture(cells: number): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#23574a';
-  g.fillRect(0, 0, 256, 256);
-  const step = 256 / 5;
-  for (let i = 0; i <= 5; i++) {
-    g.strokeStyle = i === 0 ? 'rgba(232,241,236,0.35)' : 'rgba(232,241,236,0.14)';
-    g.lineWidth = i === 0 ? 3 : 1.5;
-    g.beginPath(); g.moveTo(i * step, 0); g.lineTo(i * step, 256); g.stroke();
-    g.beginPath(); g.moveTo(0, i * step); g.lineTo(256, i * step); g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(cells, cells);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -1123,14 +1293,37 @@ function printPattern(group: THREE.Object3D, scale = 1, offset = 0) {
   });
 }
 
-const GIFT_COLORS = { box: '#c9a26b', cylinder: '#efe6d2', ball: '#d9534f', bottle: '#5b1a2a' };
+/** Cardboard, by face: the long sides, the top and bottom, the short ends. */
+let cartonMaps: THREE.Texture[] | undefined;
+const cartonFaces = () => (cartonMaps ??= [cartonFront, cartonTop, cartonSide].map((src) => {
+  const t = new THREE.TextureLoader().load(src);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t as THREE.Texture;
+}));
+
+function cartonMaterials(): THREE.Material[] {
+  const [front, top, side] = cartonFaces().map((map) => new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
+  // BoxGeometry faces: ±x, ±y, ±z.
+  return [front, front, top, top, side, side];
+}
+
+/** A beach ball of radius r, centred on its group's origin. */
+function beachBall(r: number) {
+  const ball = new THREE.Group();
+  const model = shadowed(roundGift('ball', 2 * r, 0));
+  model.position.y = -r;
+  ball.add(model);
+  return ball;
+}
+
+/** Make every mesh in a model from visual/objects.ts cast a shadow. */
+function shadowed<T extends THREE.Object3D>(obj: T): T {
+  obj.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
+  return obj;
+}
 
 // ---------- player ----------
-
-export interface PlayerEvents {
-  /** The step shown changed, or playback started or stopped. */
-  onChange: (step: number, playing: boolean) => void;
-}
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -1138,108 +1331,126 @@ const ramp = (x: number, lo: number, hi: number) => clamp01((x - lo) / Math.max(
 
 type FullRig = Rig & { disposables: { dispose(): void }[] };
 
+/** How one step's time is spent, in ms at normal speed. */
+export interface StepTime {
+  /** Fold lines showing before anything moves. */
+  lead: number;
+  /** The moves themselves. */
+  dur: number;
+  /** Everything, including the fold lines fading out afterwards. */
+  total: number;
+}
+
+/** How long the camera takes to swing round to a step's view. */
+const SWING = 1100;
+
+/**
+ * Draws one gift being wrapped. The caller owns the clock: `show(k, e)` puts
+ * the scene at `e` ms into step `k` (1-based; 0 is the flat sheet before
+ * step 1), so playback, pausing, scrubbing and speed all live outside.
+ */
 export class WrapPlayer {
   readonly canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
+  private camera = new THREE.PerspectiveCamera(36, 1, 0.01, 100);
   private controls: OrbitControls;
-  private sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  private sun = new THREE.DirectionalLight(0xfff4e6, 2.3);
+  private rim = new THREE.DirectionalLight(0xfff7e8, 0.8);
   private ground: THREE.Mesh;
   private rig: FullRig | null = null;
   private disposables: { dispose(): void }[] = [];
   private poses: Pose[] = [];
+  private times: StepTime[] = [];
   private key = '';
-  private step = 0;
-  private playing = false;
-  private anim: {
-    k: number; t0: number; dur: number; lead: number; total: number;
-    camFrom: THREE.Spherical; camTo: THREE.Spherical; targetFrom: THREE.Vector3; targetTo: THREE.Vector3;
-  } | null = null;
+  private step = -1;
   private userMoved = false;
-  private pauseTimer = 0;
-  private speed = 1;
   private resizeObs: ResizeObserver;
   private visObs: IntersectionObserver;
-  private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  constructor(private host: HTMLElement, private events: PlayerEvents) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  /** `zoom: false` leaves the mouse wheel to scroll the page. */
+  constructor(private host: HTMLElement, opts: { zoom?: boolean } = {}) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.canvas = this.renderer.domElement;
     host.appendChild(this.canvas);
 
-    this.scene.background = new THREE.Color('#23574a');
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x2a4a40, 1.4));
+    // Warm, soft studio light: sky and bounce, a key light that casts the
+    // shadows, and a faint rim from behind to pick out folded edges.
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xffe6cc, 1.6));
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.001;
     this.sun.shadow.normalBias = 0.05;
-    this.scene.add(this.sun, this.sun.target);
+    this.sun.shadow.radius = 6;
+    this.scene.add(this.sun, this.sun.target, this.rim);
 
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.95 }));
+    // The table is the page itself; only the shadows on it are drawn.
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x4a2a12, opacity: 0.2 }));
     this.ground.rotation.x = -HALF;
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
+    this.controls.enablePan = false;
+    this.controls.enableZoom = opts.zoom ?? true;
     this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.addEventListener('start', () => { this.userMoved = true; });
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(host);
     this.visObs = new IntersectionObserver(([entry]) => {
-      this.renderer.setAnimationLoop(entry.isIntersecting ? () => this.frame() : null);
+      this.renderer.setAnimationLoop(entry.isIntersecting ? () => this.render() : null);
     });
     this.visObs.observe(host);
     this.resize();
   }
 
   get stepCount() { return this.rig?.steps.length ?? 0; }
-  get currentStep() { return this.step; }
-  get isPlaying() { return this.playing; }
-  /** True while a step is being animated. */
-  get isAnimating() { return this.anim !== null; }
 
-  /** Slow motion (0.5) or normal speed (1). */
-  setSpeed(x: number) { this.speed = x; }
+  /** Timing of step k (1-based). */
+  stepTime(k: number): StepTime {
+    return this.times[k - 1] ?? { lead: 0, dur: 1, total: 1 };
+  }
 
-  /** Show a gift. Does nothing if this exact gift and piece is already loaded. */
-  load(o: WrapOption, color: string, unit: Unit, key: string, cut: CutSides) {
-    if (key === this.key) return;
+  /** Show a gift. Does nothing (and returns false) if this exact gift and piece is already loaded. */
+  load(o: WrapOption, key: string, cut: CutSides): boolean {
+    if (key === this.key) return false;
     this.key = key;
-    this.stop();
     this.clearRig();
 
     // Scale so the piece of paper is about 10 units across.
     const s = 10 / Math.max(o.around, o.along);
     const eps = 0.012;
-    const tile = 10 / 6;
-    const perCm = unit === 'cm' ? 1 : 1 / 2.54;
-    const real: Real = { hem: 1 * perCm * s, tapeLen: 5 * perCm * s, tapeWid: 1.9 * perCm * s };
-    const pattern = patternTexture(color);
+    const tile = 10 / 4.5;
+    // Tape and the folded-under edge, in cm.
+    const real: Real = { hem: 1 * s, tapeLen: 5 * s, tapeWid: 1.9 * s };
+    const pattern = patternTexture();
     const flatPattern = pattern.clone();
     flatPattern.repeat.set(1 / tile, 1 / tile);
     flatPattern.needsUpdate = true;
     const mats = (map: THREE.Texture): Mats => ({
-      inside: new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 0.9, side: THREE.FrontSide }),
-      outside: new THREE.MeshStandardMaterial({ map, roughness: 0.55, side: THREE.BackSide }),
-      gift: new THREE.MeshStandardMaterial({ color: GIFT_COLORS[o.layout.kind], roughness: 0.8 }),
+      inside: new THREE.MeshStandardMaterial({ color: '#efe7dc', roughness: 0.92, side: THREE.FrontSide }),
+      outside: new THREE.MeshStandardMaterial({ map, roughness: 0.62, side: THREE.BackSide }),
+      gift: new THREE.MeshStandardMaterial({ color: '#c9a26b', roughness: 0.8 }),
       accent: new THREE.MeshStandardMaterial({ color: '#e23b33', roughness: 0.4, side: THREE.DoubleSide }),
       tape: new THREE.MeshStandardMaterial({
-        color: '#ffffff', roughness: 0.15, metalness: 0, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
+        color: '#fff6dd', roughness: 0.2, metalness: 0, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false,
       }),
     });
     const bent = o.layout.kind === 'ball' || o.layout.kind === 'bottle';
     const m = bent ? mats(pattern) : mats(flatPattern);
     this.disposables.push(pattern, flatPattern, ...Object.values(m));
 
-    const base = o.layout.kind === 'box' ? boxRig(o, s, m, eps, real)
-      : o.layout.kind === 'cylinder' ? cylinderRig(o, s, m, eps, real)
-      : o.layout.kind === 'bottle' ? bottleRig(o, s, m, eps, tile)
+    const l = o.layout;
+    const base = l.kind === 'box' ? boxRig(o, s, m, eps, real)
+      : l.kind === 'cylinder' ? cylinderRig(o, s, m, eps, real)
+      : l.kind === 'bottle' ? bottleRig(o, s, m, eps, tile)
+      : l.style === 'candy' ? candyRig(o, s, m, eps, tile)
       : ballRig(o, s, m, eps, tile);
     const rig: FullRig = { ...base, disposables: [] };
     addCutting(rig, cut, s, m, eps);
@@ -1247,29 +1458,28 @@ export class WrapPlayer {
     // piece with its own texture coordinates; only the offcuts need printing,
     // to match it.
     if (!bent) printPattern(rig.group);
-    else printPattern(rig.paper, tile, o.layout.kind === 'ball' ? (o.around * s) / 2 : 0);
+    else printPattern(rig.paper, tile, l.kind === 'ball' && l.style === 'gather' ? (o.around * s) / 2 : 0);
     this.rig = rig;
     this.scene.add(rig.group);
 
-    // Poses after each step.
+    // Poses after each step, and how long each step takes.
     this.poses = [rig.init];
+    this.times = [];
     for (const st of rig.steps) {
       const next = { ...this.poses[this.poses.length - 1] };
       for (const mv of st.moves) next[mv.ch] = mv.to;
       this.poses.push(next);
+      const creased = st.moves.some((mv) => rig.creases[mv.ch]);
+      const lead = creased ? LEAD : 0;
+      this.times.push({ lead, dur: st.dur, total: lead + st.dur + (creased ? 500 : 0) });
     }
 
-    // Mat, light and camera sized to the scene.
+    // Shadow catcher, light and camera sized to the scene.
     const size = rig.size;
-    const cells = (unit === 'cm' ? 5 : 2) * s;
-    const matSize = size * 4;
-    const gm = this.ground.material as THREE.MeshStandardMaterial;
-    gm.map?.dispose();
-    gm.map = matTexture(matSize / (cells * 5));
-    gm.needsUpdate = true;
-    this.ground.scale.set(matSize, matSize, 1);
+    this.ground.scale.set(size * 4, size * 4, 1);
     this.ground.position.y = -0.06; // below the outermost flat layers of paper
-    this.sun.position.set(size * 0.6, size * 1.6, size * 0.9);
+    this.sun.position.set(-size * 0.7, size * 1.7, size * 0.9);
+    this.rim.position.set(size, size * 0.8, -size);
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -size * 0.9;
     sc.right = sc.top = size * 0.9;
@@ -1278,66 +1488,66 @@ export class WrapPlayer {
     this.camera.near = size / 200;
     this.camera.far = size * 30;
     this.camera.updateProjectionMatrix();
-    this.controls.target.copy(rig.target);
     this.controls.minDistance = size * 0.3;
     this.controls.maxDistance = size * 3;
 
-    this.step = 0;
-    this.apply(this.poses[0]);
-    this.setCreases(null, 0);
-    this.camera.position.copy(this.viewPosition(rig.steps[0].view));
-    this.userMoved = false;
-    this.events.onChange(0, false);
+    this.step = -1;
+    this.show(0, 0);
+    return true;
   }
 
-  /** Show step k (1-based) being done. 0 shows the paper before step 1. */
-  go(k: number, animate = true) {
-    if (!this.rig) return;
-    k = Math.max(0, Math.min(this.stepCount, k));
-    window.clearTimeout(this.pauseTimer);
-    this.step = k;
-    this.userMoved = false;
-    this.setCreases(null, 0);
+  /**
+   * Put the scene `e` ms into step k (1-based; 0 is the flat sheet). Moving
+   * to another step hands the camera back from the person to the guide.
+   */
+  show(k: number, e: number) {
+    const rig = this.rig;
+    if (!rig) return;
+    k = Math.max(0, Math.min(this.stepCount, Math.round(k)));
+    if (k !== this.step) { this.step = k; this.userMoved = false; }
     if (k === 0) {
-      this.anim = null;
       this.apply(this.poses[0]);
-      this.moveCamera(this.rig.steps[0].view);
-    } else {
-      this.apply(this.poses[k - 1]);
-      const st = this.rig.steps[k - 1];
-      if (!animate || this.reduced) {
-        this.anim = null;
-        this.apply(this.poses[k]);
-        this.moveCamera(st.view);
-      } else {
-        const hasCreases = st.moves.some((mv) => this.rig!.creases[mv.ch]);
-        const dur = st.dur / this.speed;
-        const lead = hasCreases ? LEAD / this.speed : 0;
-        this.anim = {
-          k, t0: performance.now(), dur, lead,
-          total: lead + dur + (hasCreases ? 500 / this.speed : 0),
-          camFrom: new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target)),
-          camTo: new THREE.Spherical().setFromVector3(this.viewPosition(st.view).sub(this.targetFor(st.view))),
-          targetFrom: this.controls.target.clone(),
-          targetTo: this.targetFor(st.view),
-        };
-      }
+      this.setCreases(null, 0);
+      if (!this.userMoved) this.moveCamera(rig.steps[0].view);
+      return;
     }
-    this.events.onChange(this.step, this.playing);
-    if (!this.anim) this.afterStep();
+    const st = rig.steps[k - 1];
+    const { lead, dur, total } = this.stepTime(k);
+    e = Math.max(0, Math.min(total, e));
+    const u = clamp01((e - lead) / dur);
+    const from = this.poses[k - 1];
+    const pose: Pose = { ...from };
+    for (const mv of st.moves) {
+      const lo = mv.a ?? 0, hi = mv.b ?? 1;
+      const t = ease(clamp01((u - lo) / Math.max(1e-6, hi - lo)));
+      pose[mv.ch] = from[mv.ch] + (mv.to - from[mv.ch]) * t;
+    }
+    this.apply(pose);
+    this.setCreases(st, e);
+    if (!this.userMoved) {
+      // Swing round to this step's view while the fold lines show, before anything moves.
+      const prev = rig.steps[Math.max(0, k - 2)].view;
+      const c = ease(clamp01(e / Math.max(1, Math.min(total, SWING))));
+      const camFrom = new THREE.Spherical().setFromVector3(this.viewPosition(prev).sub(this.targetFor(prev)));
+      const camTo = new THREE.Spherical().setFromVector3(this.viewPosition(st.view).sub(this.targetFor(st.view)));
+      let dTheta = camTo.theta - camFrom.theta;
+      if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+      if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+      this.controls.target.lerpVectors(this.targetFor(prev), this.targetFor(st.view), c);
+      this.camera.position.setFromSpherical(new THREE.Spherical(
+        THREE.MathUtils.lerp(camFrom.radius, camTo.radius, c),
+        THREE.MathUtils.lerp(camFrom.phi, camTo.phi, c),
+        camFrom.theta + dTheta * c,
+      )).add(this.controls.target);
+    }
   }
 
-  /** Play from the current step (or from the start, when finished) to the end. */
-  play() {
-    if (!this.rig) return;
-    this.playing = true;
-    this.go(this.step >= this.stepCount ? 1 : this.step + 1);
-  }
-
-  stop() {
-    this.playing = false;
-    window.clearTimeout(this.pauseTimer);
-    this.events.onChange(this.step, false);
+  /** Back to the guide's camera, after the person has turned the view. */
+  resetView() {
+    this.userMoved = false;
+    const k = this.step;
+    this.step = -1;
+    this.show(k, k > 0 ? this.stepTime(k).total : 0);
   }
 
   dispose() {
@@ -1347,20 +1557,12 @@ export class WrapPlayer {
     this.controls.dispose();
     this.clearRig();
     this.ground.geometry.dispose();
-    (this.ground.material as THREE.MeshStandardMaterial).map?.dispose();
     (this.ground.material as THREE.Material).dispose();
     this.renderer.dispose();
     this.canvas.remove();
   }
 
   // ---------- internals ----------
-
-  private afterStep() {
-    this.events.onChange(this.step, this.playing);
-    if (!this.playing) return;
-    if (this.step >= this.stepCount) { this.stop(); return; }
-    this.pauseTimer = window.setTimeout(() => { if (this.playing) this.go(this.step + 1); }, this.reduced ? 1500 : 900);
-  }
 
   private apply(pose: Pose) {
     if (!this.rig) return;
@@ -1372,9 +1574,9 @@ export class WrapPlayer {
   private setCreases(st: StepAnim | null, e: number) {
     if (!this.rig) return;
     for (const list of Object.values(this.rig.creases)) for (const m of list) m.opacity = 0;
-    if (!st || !this.anim) return;
-    const { lead, dur } = this.anim;
-    const fadeIn = LEAD / this.speed, fadeOut = 450 / this.speed;
+    if (!st) return;
+    const { lead, dur } = this.stepTime(this.step);
+    const fadeIn = LEAD, fadeOut = 450;
     for (const mv of st.moves) {
       const list = this.rig.creases[mv.ch];
       if (!list) continue;
@@ -1392,7 +1594,7 @@ export class WrapPlayer {
 
   private viewPosition(v: View): THREE.Vector3 {
     const r = this.rig!;
-    const dist = r.size * 1.75 * (v.zoom ?? 1);
+    const dist = r.size * 1.45 * (v.zoom ?? 1);
     const az = THREE.MathUtils.degToRad(v.az), el = THREE.MathUtils.degToRad(v.el);
     return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
       .multiplyScalar(dist).add(this.targetFor(v));
@@ -1403,41 +1605,7 @@ export class WrapPlayer {
     this.camera.position.copy(this.viewPosition(v));
   }
 
-  private frame() {
-    const a = this.anim;
-    if (a && this.rig) {
-      const e = performance.now() - a.t0;
-      const u = clamp01((e - a.lead) / a.dur);
-      const st = this.rig.steps[a.k - 1];
-      const from = this.poses[a.k - 1];
-      const pose: Pose = { ...from };
-      for (const mv of st.moves) {
-        const lo = mv.a ?? 0, hi = mv.b ?? 1;
-        const t = ease(clamp01((u - lo) / Math.max(1e-6, hi - lo)));
-        pose[mv.ch] = from[mv.ch] + (mv.to - from[mv.ch]) * t;
-      }
-      this.apply(pose);
-      this.setCreases(st, e);
-      if (!this.userMoved) {
-        // Swing the camera round while the fold lines show, before anything moves.
-        const c = ease(clamp01(e / Math.max(1, Math.min(a.total, 1100 / this.speed))));
-        let dTheta = a.camTo.theta - a.camFrom.theta;
-        if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
-        if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
-        const sph = new THREE.Spherical(
-          THREE.MathUtils.lerp(a.camFrom.radius, a.camTo.radius, c),
-          THREE.MathUtils.lerp(a.camFrom.phi, a.camTo.phi, c),
-          a.camFrom.theta + dTheta * c,
-        );
-        this.controls.target.lerpVectors(a.targetFrom, a.targetTo, c);
-        this.camera.position.setFromSpherical(sph).add(this.controls.target);
-      }
-      if (e >= a.total) {
-        this.anim = null;
-        this.setCreases(null, 0);
-        this.afterStep();
-      }
-    }
+  private render() {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
@@ -1454,11 +1622,13 @@ export class WrapPlayer {
     if (this.rig) {
       this.scene.remove(this.rig.group);
       // Geometry and materials made for this gift (disposing twice is harmless).
+      // Shared textures (the carton) stay loaded for the next box.
       this.rig.group.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
           obj.geometry.dispose();
           for (const mat of ([] as THREE.Material[]).concat(obj.material)) {
-            (mat as THREE.MeshBasicMaterial).map?.dispose();
+            const map = (mat as THREE.MeshBasicMaterial).map;
+            if (map && !cartonMaps?.includes(map)) map.dispose();
             mat.dispose();
           }
         }
