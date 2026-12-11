@@ -20,6 +20,9 @@
 
 ## Known issues
 
+- Pushes to `main` have not been starting the deploy workflow on GitHub
+  (only manual runs work). Until that's solved, run "Test and deploy" from
+  the repo's Actions tab after pushing.
 - On the cut plan, a piece too small for a label shows no number.
 - The candy-wrap piece is listed as width × length on the cut plan but
   length × width in the wrap guide.
