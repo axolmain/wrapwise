@@ -13,6 +13,8 @@
 - Box ends fold one side at a time (left, then right, then top, then
   bottom), and a tube's first two pleats fold slowly on their own before the
   rest follow, so the hardest steps are easy to follow.
+- Coverage and stretch check (`src/coverage.ts`): at the last step the paper
+  covers every box, tube, ball and bottle, with no flat paper stretched.
 - Saved plans in localStorage, with migration from the first version.
 - Name and description from one config file (`src/brand.ts`).
 - Landing page with a live 3D demo for a box the visitor types in, a sample
@@ -23,6 +25,13 @@
 
 ## Known issues
 
+- In the 3D model, gathered paper (ball tops, candy ends, bottle neck and
+  tuft) and the candy and bottle seam strip stretch or squash, and a few small
+  drawn openings show (ball and candy throats, bottle cap and base centre).
+  On very large candy balls and bottles a thin slit opens along the seam
+  because the drawn paper thickness doesn't scale. Each is recorded as an
+  expected failure in `src/coverage.test.ts`; fixing one turns its test red,
+  so switch it to a normal test then.
 - Pushes to `main` have not been starting the deploy workflow on GitHub
   (only manual runs work). Until that's solved, run "Test and deploy" from
   the repo's Actions tab after pushing.

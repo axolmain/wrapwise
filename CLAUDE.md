@@ -38,6 +38,11 @@ changes in the browser: the 3D views are easy to get wrong without looking.
 - `src/wrap3d.ts`: three.js rigs (one per shape) and `WrapPlayer`. The caller
   owns the clock: `show(k, ms)` puts step k at that moment. Steps carry a
   camera `view`; `stepTime(k)` gives the fold-line lead and durations.
+- `src/coverage.ts` + `src/coverage.test.ts`: checks that the folded paper
+  covers each gift and isn't stretched, headless (three-mesh-bvh). It builds
+  rigs with `bareRig()` from `wrap3d.ts`, which copies the sizing constants
+  in `WrapPlayer.load`: change both together. Known flaws are `it.fails`
+  tests.
 - `src/visual/`: the gift previews on the Gifts stage, and `PlayerViewer`.
 - `src/storage.ts`: the saved session in localStorage (`gift-wrap-planner:v2`)
   and migration from the first version's `v1` data. Don't break either key:
