@@ -392,6 +392,13 @@ function boxRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Real): 
   };
   const along: [number, number] = [-c / 2, c / 2];
 
+  // Which corner tucks go with which side. Flap tucks are named <flap>t<i>,
+  // left corner first; the left side's own flap (LS) and the top's left half
+  // (LT) belong to the left, RS and RT to the right, and the bottom (BA) has one
+  // corner each side.
+  const tucks = (names: string[], side: 'L' | 'R') => names.filter((nm) =>
+    nm.startsWith(side + 'S') || nm.startsWith(side + 'T') || (nm.startsWith('BA') && nm.endsWith(side === 'L' ? 't0' : 't1')));
+
   // The panel under the box, then the side and top panels hinged off it.
   panel(paper, rect(-a / 2, a / 2, -c / 2, c / 2), 0);
   // Tape over the tip of each bottom flap, which folds up last.
@@ -447,23 +454,31 @@ function boxRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Real): 
         { ch: 'RS', to: HALF, a: 0.25, b: 0.65 }, { ch: 'RT', to: HALF, a: 0.45, b: 0.85 },
         { ch: 'tapeS', to: 1, a: 0.87, b: 1 },
       ] },
-      { dur: 2400, view: { az: 25, el: 18, zoom: 0.8 }, moves: [
-        // Pushing the sides in pulls the corners of the top and bottom flaps in with them.
-        ...tucksF.map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0, b: 0.8 })),
-        { ch: 'LSF', to: -HALF, a: 0, b: 0.75 }, { ch: 'RSF', to: -HALF, a: 0.15, b: 0.9 },
+      // One side at a time, facing the end: push the left side in, pause, then
+      // the right. Each side pulls in the corners of the top and bottom flaps
+      // next to it, which is what makes the diagonal folds.
+      { dur: 4600, view: { az: 12, el: 20, zoom: 0.8 }, moves: [
+        ...tucks(tucksF, 'L').map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0, b: 0.36 })),
+        { ch: 'LSF', to: -HALF, a: 0.02, b: 0.4 },
+        ...tucks(tucksF, 'R').map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0.55, b: 0.91 })),
+        { ch: 'RSF', to: -HALF, a: 0.57, b: 0.95 },
       ] },
-      { dur: 2600, view: { az: 20, el: 18, zoom: 0.8 }, moves: [
-        { ch: 'LTF', to: -HALF, a: 0, b: 0.4 }, { ch: 'RTF', to: -HALF, a: 0, b: 0.4 },
-        { ch: 'BAF', to: -HALF, a: 0.45, b: 0.85 },
+      // Then the top flap down, and the bottom flap up over it.
+      { dur: 3600, view: { az: 12, el: 22, zoom: 0.8 }, moves: [
+        { ch: 'LTF', to: -HALF, a: 0, b: 0.36 }, { ch: 'RTF', to: -HALF, a: 0, b: 0.36 },
+        { ch: 'BAF', to: -HALF, a: 0.5, b: 0.84 },
         { ch: 'tapeF', to: 1, a: 0.88, b: 1 },
       ] },
-      { dur: 5200, view: { az: 150, el: 28 }, moves: [
-        ...tucksB.map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0, b: 0.2 })),
-        { ch: 'LSB', to: HALF, a: 0, b: 0.18 }, { ch: 'RSB', to: HALF, a: 0.05, b: 0.22 },
-        { ch: 'LTB', to: HALF, a: 0.25, b: 0.38 }, { ch: 'RTB', to: HALF, a: 0.25, b: 0.38 },
-        { ch: 'BAB', to: HALF, a: 0.4, b: 0.53 },
-        { ch: 'tapeB', to: 1, a: 0.55, b: 0.62 },
-        { ch: 'turn', to: 1, a: 0.68, b: 1 },
+      // The other end in the same order, a little quicker, then the box turns over.
+      { dur: 8200, view: { az: 165, el: 24, zoom: 0.85 }, moves: [
+        ...tucks(tucksB, 'L').map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0, b: 0.13 })),
+        { ch: 'LSB', to: HALF, a: 0.01, b: 0.15 },
+        ...tucks(tucksB, 'R').map((nm) => ({ ch: nm, to: tuckTo[nm], a: 0.19, b: 0.32 })),
+        { ch: 'RSB', to: HALF, a: 0.2, b: 0.34 },
+        { ch: 'LTB', to: HALF, a: 0.39, b: 0.5 }, { ch: 'RTB', to: HALF, a: 0.39, b: 0.5 },
+        { ch: 'BAB', to: HALF, a: 0.55, b: 0.66 },
+        { ch: 'tapeB', to: 1, a: 0.68, b: 0.73 },
+        { ch: 'turn', to: 1, a: 0.78, b: 1 },
       ] },
     ],
   };
@@ -571,16 +586,23 @@ function cylinderRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Re
   ch.spin = (v) => { world.rotation.y = Math.PI * 2 * v; };
 
   // One pleat after another around the end: tuck its corners, then fold it in.
-  const seq = (names: string[], to: number, from: number, until: number): Move[] =>
-    names.flatMap((nm, i) => {
-      const span = (until - from) / names.length;
-      const a = from + i * span;
-      const b = Math.min(until, a + span * 3);
+  // The first `teach` pleats fold slowly and alone so the move is easy to
+  // follow; the rest go quicker, with no more than two moving at once.
+  const seq = (names: string[], to: number, from: number, until: number, teach = 0): Move[] => {
+    const weight = (i: number) => (i < teach ? 3.2 : 1);
+    const total = names.reduce((sum, _, i) => sum + weight(i), 0);
+    let start = from;
+    return names.flatMap((nm, i) => {
+      const span = ((until - from) * weight(i)) / total;
+      const a = start;
+      start += span;
+      const b = Math.min(until, a + span * (i < teach ? 0.92 : 1.9));
       return [
         ...tuckNames[nm].map((t) => ({ ch: t, to: tuckTo[t], a, b: a + (b - a) * 0.5 })),
         { ch: nm, to, a: a + (b - a) * 0.1, b },
       ];
     });
+  };
 
   return {
     group: world, paper, ch, creases: kit.creases, updates: kit.updates,
@@ -596,10 +618,10 @@ function cylinderRig(o: WrapOption, s: number, mats: Mats, eps: number, real: Re
         { ch: 'rollL', to: 1, a: 0.15, b: 0.6 }, { ch: 'rollR', to: 1, a: 0.4, b: 0.88 },
         { ch: 'tapeS', to: 1, a: 0.9, b: 1 },
       ] },
-      { dur: 4200, view: { az: 20, el: 15, zoom: 0.7 }, moves: seq(pleatsF, -HALF, 0, 1) },
-      { dur: 5200, view: { az: 160, el: 18, zoom: 0.75 }, moves: [
-        { ch: 'stickF', to: 1, a: 0, b: 0.1 },
-        ...seq(pleatsB, HALF, 0.12, 0.9),
+      { dur: 8000, view: { az: 12, el: 16, zoom: 0.7 }, moves: seq(pleatsF, -HALF, 0, 1, 2) },
+      { dur: 6400, view: { az: 168, el: 18, zoom: 0.75 }, moves: [
+        { ch: 'stickF', to: 1, a: 0, b: 0.08 },
+        ...seq(pleatsB, HALF, 0.1, 0.9),
         { ch: 'stickB', to: 1, a: 0.9, b: 1 },
       ] },
       { dur: 4000, view: { az: 40, el: 25 }, moves: [{ ch: 'spin', to: 1 }] },
