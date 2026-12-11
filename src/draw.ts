@@ -136,6 +136,22 @@ export function drawPiece(o: WrapOption, unit: Unit, color: string): string {
     label(body / 2, e + l.h / 2 + fs * 1.4, `${fmt(l.h, unit)} long`, fs * 0.9);
     label(body / 2, e / 2 + fs * 0.35, `pleat ${fmt(e, unit)}`, Math.min(fs * 0.85, e * 0.45), 'muted');
     label(body / 2, e + l.h + e / 2 + fs * 0.35, `pleat ${fmt(e, unit)}`, Math.min(fs * 0.85, e * 0.45), 'muted');
+  } else if (l.kind === 'bottle') {
+    const body = Math.PI * l.d;
+    const y1 = H - l.base, y0 = l.top;
+    panels.push(`<rect class="base" x="0" y="${n(y0)}" width="${n(body)}" height="${n(l.h)}"/>`);
+    panels.push(`<rect class="lap" x="${n(body)}" y="0" width="${n(o.overlap)}" height="${n(H)}"/>`);
+    line(0, y0, W, y0);
+    line(0, y1, W, y1);
+    const pleats = 10;
+    for (let i = 1; i < pleats; i++) {
+      const x = (body * i) / pleats;
+      line(x, H, x + body / pleats / 2, y1);
+    }
+    label(body / 2, y0 + l.h / 2, 'Bottle lies here, on its side', fs * 1.1, 'strong');
+    label(body / 2, y0 + l.h / 2 + fs * 1.4, `${fmt(l.h, unit)} tall, neck towards the top`, fs * 0.9);
+    label(body / 2, y0 / 2 + fs * 0.35, `gather and tie at the neck (${fmt(l.top, unit)})`, Math.min(fs * 0.85, y0 * 0.4), 'muted');
+    label(body / 2, y1 + l.base / 2 + fs * 0.35, `pleat the base ${fmt(l.base, unit)}`, Math.min(fs * 0.85, l.base * 0.45), 'muted');
   } else {
     const r = l.d / 2;
     panels.push(`<circle class="base" cx="${n(W / 2)}" cy="${n(H / 2)}" r="${n(r)}"/>`);

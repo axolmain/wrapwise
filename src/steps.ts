@@ -36,6 +36,15 @@ function shapeSteps(o: WrapOption, unit: Unit): string[] {
         `Tape or put a sticker over the centre where the pleats meet. Repeat at the other end.`,
         `Tip: tissue or thin paper pleats more neatly than thick foil paper.`,
       ];
+    case 'bottle':
+      return [
+        `Lay the piece pattern side down, with the ${fmt(o.around, unit, true)} side running left to right.`,
+        `Lay the bottle on its side across the middle, with its base ${f(l.base)} from the near edge. The longer end of paper goes past the neck.`,
+        `Roll the paper around it, fold the last ${tuck} of the edge under, and tape the seam.`,
+        `At the base, fold a small section of the overhang in toward the centre. Keep folding the next section in on top of it, all the way round, and tape where the pleats meet.`,
+        `Stand the bottle up. Squeeze the paper in around the neck, bunching it evenly all the way round.`,
+        `Hold the bunched paper tight, tie ribbon around the neck, and fluff out the paper above it.`,
+      ];
     case 'ball':
       return [
         `Lay the square pattern side down and set the ball in the middle.`,

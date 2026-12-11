@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { BallLayout, BoxLayout, CylinderLayout, Unit, WrapOption } from './wrap';
+import type { BallLayout, BottleLayout, BoxLayout, CylinderLayout, Unit, WrapOption } from './wrap';
 
 type Poly = [number, number][];
 type Pose = Record<string, number>;
@@ -34,6 +34,8 @@ interface View {
   /** Degrees above the horizon. */
   el: number;
   zoom?: number;
+  /** Height to look at, when the gift is not where it started (a bottle standing up). */
+  ty?: number;
 }
 
 interface StepAnim { moves: Move[]; dur: number; view: View }
@@ -718,6 +720,178 @@ function ballRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number
   };
 }
 
+// ---------- bottle ----------
+
+function bottleRig(o: WrapOption, s: number, mats: Mats, eps: number, tile: number): Rig {
+  const L = o.layout as BottleLayout;
+  const R = (L.d * s) / 2, h = L.h * s, base = L.base * s, top = L.top * s, ov = o.overlap * s;
+  const W = o.around * s, len = o.along * s;
+  const size = Math.max(W, len);
+  // The paper's axis sits on top of the paper's thickness.
+  const C = R + eps;
+  // The bottle's outline along its axis, from the base (a = 0) to the top
+  // (a = h): body, shoulder, neck. `aT` is where the ribbon goes.
+  const aS = h * 0.58, aN = h * 0.74, Rn = R * 0.36, aT = aN + (h - aN) * 0.45;
+  const sstep = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
+  const profile = (a: number) => Rn + (R - Rn) * (1 - sstep((a - aS) / (aN - aS)));
+
+  // Lying on its side along z: base towards the viewer (z = h/2), top away
+  // (z = -h/2). `holder` turns about the middle of the base to stand it up.
+  const world = new THREE.Group();
+  const holder = new THREE.Group();
+  holder.position.set(0, C, h / 2);
+  world.add(holder);
+  const inner = new THREE.Group();
+  inner.position.set(0, -C, -h / 2);
+  holder.add(inner);
+  const paper = new THREE.Group();
+  inner.add(paper);
+
+  // One sheet that bends as a whole. Across: from -πR (left edge) to πR + ov
+  // (right edge, which overlaps). Along: from the base flap to the top tuft.
+  const SX = 120, SZ = 90;
+  const geo = new THREE.PlaneGeometry(W, len, SX, SZ);
+  geo.rotateX(-HALF);
+  geo.translate(ov / 2, 0, (base - top) / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const flat = Float32Array.from(pos.array as Float32Array);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, flat[i * 3] / tile, -flat[i * 3 + 2] / tile);
+  for (const m of [mats.inside, mats.outside]) {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    paper.add(mesh);
+  }
+
+  // The bottle: dark glass, turned on a lathe.
+  const pts: THREE.Vector2[] = [new THREE.Vector2(0, 0), new THREE.Vector2(R * 0.94, 0)];
+  for (let i = 0; i <= 48; i++) {
+    const a = h * (0.015 + (0.985 * i) / 48);
+    pts.push(new THREE.Vector2(profile(a) - eps, a));
+  }
+  pts.push(new THREE.Vector2(Rn * 1.12 - eps, h), new THREE.Vector2(0, h));
+  const bottleGeo = new THREE.LatheGeometry(pts, 48);
+  bottleGeo.rotateX(-HALF);
+  bottleGeo.translate(0, C, h / 2);
+  const bottle = new THREE.Mesh(bottleGeo, new THREE.MeshStandardMaterial({ color: '#5b1a2a', roughness: 0.18, metalness: 0.1 }));
+  bottle.castShadow = true;
+  inner.add(bottle);
+
+  const ribbon = new THREE.Group();
+  const rr = Rn * 1.3 + eps * 3;
+  ribbon.add(new THREE.Mesh(new THREE.TorusGeometry(rr, R * 0.07, 10, 40), mats.accent));
+  for (const side of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(R * 0.42, R * 0.06, 10, 32), mats.accent);
+    loop.rotation.x = HALF;
+    loop.rotation.y = side * 0.35;
+    loop.position.set(side * (rr + R * 0.38), 0, 0);
+    ribbon.add(loop);
+  }
+  ribbon.position.set(0, C, h / 2 - aT);
+  inner.add(ribbon);
+
+  const p = { rollL: 0, rollR: 0, pleat: 0, gather: 0, fan: 0 };
+  let last = '';
+  const reshape = () => {
+    const key = Object.values(p).join('|');
+    if (key === last) return;
+    last = key;
+    const thL = p.rollL * Math.PI;
+    const thR = p.rollR * (Math.PI + ov / R + 0.2);
+    const alpha = p.pleat * HALF;
+    const slope = 0.25 + 0.4 * p.fan;
+    for (let i = 0; i < pos.count; i++) {
+      const x = flat[i * 3], z = flat[i * 3 + 2];
+      let a = h / 2 - z;
+      // 1. Roll: where this point is in the bottle's cross-section, relative
+      // to its axis. Paper that is not yet wrapped carries on in a straight line.
+      const sign = x < 0 ? -1 : 1;
+      const r = C + (x > Math.PI * R ? eps * 2.5 * sstep(p.rollR * 4) : 0);
+      const lim = sign < 0 ? thL : thR;
+      const th = Math.abs(x) / r;
+      let cx: number, cy: number;
+      if (th <= lim) {
+        cx = r * Math.sin(sign * th);
+        cy = -r * Math.cos(th);
+      } else {
+        const rem = Math.abs(x) - r * lim;
+        cx = sign * (r * Math.sin(lim) + Math.cos(lim) * rem);
+        cy = -r * Math.cos(lim) + Math.sin(lim) * rem;
+      }
+      const phi = Math.atan2(cx, -cy);
+      // 2. Pleat the base: paper past it folds in towards the middle.
+      if (a < 0 && alpha > 0) {
+        const t = -a;
+        const rad = Math.hypot(cx, cy);
+        const to = Math.max(rad - t * Math.sin(alpha), R * 0.05);
+        cx *= to / rad; cy *= to / rad;
+        const wobble = eps * 3 * (0.5 + 0.5 * Math.sin(12 * phi)) * Math.min(1, t / R);
+        a = -(t * Math.cos(alpha) + Math.sin(alpha) * (eps * 2 + wobble));
+      }
+      // 3. Gather: squeeze the paper onto the shoulder and neck, then let it
+      // flare out above the ribbon, in uneven folds.
+      if (p.gather > 0 && a > aS) {
+        let target: number;
+        if (a <= aN) target = profile(a) + eps * 2;
+        else if (a <= aT) target = Rn + eps * 2;
+        else {
+          target = Math.min(Rn * 1.1 + (a - aT) * slope, C * 1.6);
+          // Gathered paper does not end level: some folds stand taller than others.
+          const ragged = 1 - 0.18 * p.gather * (0.5 + 0.5 * Math.sin(7 * phi + 0.6) * Math.cos(3 * phi));
+          a = aT + ((a - aT) * ragged) / Math.sqrt(1 + slope * slope * p.gather);
+        }
+        // Folds deepen up the neck and into the tuft, and are less even there.
+        const tuft = sstep((a - aT) / Math.max(top, 1e-6));
+        const amp = 0.16 * sstep((a - aS) / (aN - aS)) + 0.22 * tuft;
+        const folds = 1 + p.gather * amp * (Math.sin(14 * phi) * 0.8 + Math.sin(23 * phi + 1.3) * 0.2 * tuft);
+        let k = (1 + (target / C - 1) * p.gather) * folds;
+        // Never inside the glass.
+        const rad = Math.hypot(cx, cy);
+        if (a < h) k = Math.max(k, (profile(a) + eps * 1.5) / rad);
+        cx *= k; cy *= k;
+      }
+      pos.setXYZ(i, cx, C + cy, h / 2 - a);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+  };
+
+  const ch: Record<string, (v: number) => void> = {
+    flip: flipChannel(paper, len),
+    drop: (v) => { bottle.visible = v > 0.001; bottle.position.y = (1 - v) * Math.max(R * 5, h * 0.5); },
+    rollL: (v) => { p.rollL = v; },
+    rollR: (v) => { p.rollR = v; },
+    pleat: (v) => { p.pleat = v; },
+    stand: (v) => {
+      holder.rotation.x = HALF * v;
+      holder.position.y = C + (eps * 4 - C) * v + Math.sin(Math.PI * v) * h * 0.2;
+      holder.position.z = (h / 2) * (1 - v);
+    },
+    gather: (v) => { p.gather = v; },
+    fan: (v) => { p.fan = v; },
+    ribbon: (v) => { ribbon.visible = v > 0.001; ribbon.scale.setScalar(Math.max(v, 0.001)); },
+  };
+
+  // Standing, the wrapped bottle reaches up to the top of its tuft.
+  const up = (h + top * 0.8) * 0.55;
+  return {
+    group: world, paper, ch, creases: {}, updates: [reshape],
+    init: zeroInit(ch),
+    target: new THREE.Vector3(0, C, 0),
+    size,
+    steps: [
+      { dur: 1700, view: { az: 35, el: 55 }, moves: [{ ch: 'flip', to: 1 }] },
+      { dur: 1300, view: { az: 35, el: 40 }, moves: [{ ch: 'drop', to: 1 }] },
+      { dur: 3000, view: { az: 30, el: 30 }, moves: [{ ch: 'rollL', to: 1, a: 0, b: 0.6 }, { ch: 'rollR', to: 1, a: 0.35, b: 1 }] },
+      { dur: 2400, view: { az: 20, el: 15, zoom: 0.7 }, moves: [{ ch: 'pleat', to: 1 }] },
+      { dur: 3800, view: { az: 30, el: 14, zoom: 0.9, ty: up }, moves: [{ ch: 'stand', to: 1, a: 0, b: 0.4 }, { ch: 'gather', to: 1, a: 0.42, b: 1 }] },
+      { dur: 2600, view: { az: 30, el: 16, zoom: 0.9, ty: up }, moves: [{ ch: 'ribbon', to: 1, a: 0, b: 0.45 }, { ch: 'fan', to: 1, a: 0.3, b: 1 }] },
+    ],
+  };
+}
+
 // ---------- cutting the piece out ----------
 
 /** A simple pair of scissors: blades along +x from the pivot, in the vertical XY plane. */
@@ -949,7 +1123,7 @@ function printPattern(group: THREE.Object3D, scale = 1, offset = 0) {
   });
 }
 
-const GIFT_COLORS = { box: '#c9a26b', cylinder: '#efe6d2', ball: '#d9534f' };
+const GIFT_COLORS = { box: '#c9a26b', cylinder: '#efe6d2', ball: '#d9534f', bottle: '#5b1a2a' };
 
 // ---------- player ----------
 
@@ -980,7 +1154,7 @@ export class WrapPlayer {
   private playing = false;
   private anim: {
     k: number; t0: number; dur: number; lead: number; total: number;
-    camFrom: THREE.Spherical; camTo: THREE.Spherical; targetFrom: THREE.Vector3;
+    camFrom: THREE.Spherical; camTo: THREE.Spherical; targetFrom: THREE.Vector3; targetTo: THREE.Vector3;
   } | null = null;
   private userMoved = false;
   private pauseTimer = 0;
@@ -1059,18 +1233,21 @@ export class WrapPlayer {
         color: '#ffffff', roughness: 0.15, metalness: 0, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
       }),
     });
-    const m = o.layout.kind === 'ball' ? mats(pattern) : mats(flatPattern);
+    const bent = o.layout.kind === 'ball' || o.layout.kind === 'bottle';
+    const m = bent ? mats(pattern) : mats(flatPattern);
     this.disposables.push(pattern, flatPattern, ...Object.values(m));
 
     const base = o.layout.kind === 'box' ? boxRig(o, s, m, eps, real)
       : o.layout.kind === 'cylinder' ? cylinderRig(o, s, m, eps, real)
+      : o.layout.kind === 'bottle' ? bottleRig(o, s, m, eps, tile)
       : ballRig(o, s, m, eps, tile);
     const rig: FullRig = { ...base, disposables: [] };
     addCutting(rig, cut, s, m, eps);
-    // Pattern from the flat sheet. A ball's sheet uses the plain texture
-    // scale (one repeat per tile), starting from its corner.
-    if (o.layout.kind !== 'ball') printPattern(rig.group);
-    else printPattern(rig.paper, tile, (o.around * s) / 2);
+    // Pattern from the flat sheet. A ball's or bottle's sheet bends as one
+    // piece with its own texture coordinates; only the offcuts need printing,
+    // to match it.
+    if (!bent) printPattern(rig.group);
+    else printPattern(rig.paper, tile, o.layout.kind === 'ball' ? (o.around * s) / 2 : 0);
     this.rig = rig;
     this.scene.add(rig.group);
 
@@ -1140,8 +1317,9 @@ export class WrapPlayer {
           k, t0: performance.now(), dur, lead,
           total: lead + dur + (hasCreases ? 500 / this.speed : 0),
           camFrom: new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target)),
-          camTo: new THREE.Spherical().setFromVector3(this.viewPosition(st.view).sub(this.rig.target)),
+          camTo: new THREE.Spherical().setFromVector3(this.viewPosition(st.view).sub(this.targetFor(st.view))),
           targetFrom: this.controls.target.clone(),
+          targetTo: this.targetFor(st.view),
         };
       }
     }
@@ -1206,16 +1384,22 @@ export class WrapPlayer {
     }
   }
 
+  private targetFor(v: View): THREE.Vector3 {
+    const t = this.rig!.target.clone();
+    if (v.ty !== undefined) t.y = v.ty;
+    return t;
+  }
+
   private viewPosition(v: View): THREE.Vector3 {
     const r = this.rig!;
     const dist = r.size * 1.75 * (v.zoom ?? 1);
     const az = THREE.MathUtils.degToRad(v.az), el = THREE.MathUtils.degToRad(v.el);
     return new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
-      .multiplyScalar(dist).add(r.target);
+      .multiplyScalar(dist).add(this.targetFor(v));
   }
 
   private moveCamera(v: View) {
-    this.controls.target.copy(this.rig!.target);
+    this.controls.target.copy(this.targetFor(v));
     this.camera.position.copy(this.viewPosition(v));
   }
 
@@ -1245,7 +1429,7 @@ export class WrapPlayer {
           THREE.MathUtils.lerp(a.camFrom.phi, a.camTo.phi, c),
           a.camFrom.theta + dTheta * c,
         );
-        this.controls.target.lerpVectors(a.targetFrom, this.rig.target, c);
+        this.controls.target.lerpVectors(a.targetFrom, a.targetTo, c);
         this.camera.position.setFromSpherical(sph).add(this.controls.target);
       }
       if (e >= a.total) {

@@ -3,7 +3,7 @@ import { drawMat, drawPiece, esc, type PieceMeta } from './draw';
 import { convert, fmt, fmtArea, fmtSize } from './format';
 import { fitsAlone, pack, smallestOption, type Cut, type PackResult } from './pack';
 import { foldSteps } from './steps';
-import { giftIsValid, surfaceArea, wrapOptions, type Gift, type GiftKind, type Unit, type WrapOption } from './wrap';
+import { giftIsValid, rulerStep, surfaceArea, wrapOptions, type Gift, type GiftKind, type Unit, type WrapOption } from './wrap';
 
 interface State {
   unit: Unit;
@@ -52,7 +52,8 @@ const PRESETS: { name: string; make: () => Omit<Gift, 'id'> }[] = [
   { name: 'Book', make: () => ({ name: 'Book', kind: 'box', l: 24, w: 16, h: 3 }) },
   { name: 'Board game', make: () => ({ name: 'Board game', kind: 'box', l: 30, w: 30, h: 8 }) },
   { name: 'Mug box', make: () => ({ name: 'Mug box', kind: 'box', l: 12, w: 12, h: 11 }) },
-  { name: 'Bottle', make: () => ({ name: 'Bottle', kind: 'cylinder', d: 8, h: 32 }) },
+  { name: 'Wine bottle', make: () => ({ name: 'Wine bottle', kind: 'bottle', d: 7.5, h: 30 }) },
+  { name: 'Mini bottle', make: () => ({ name: 'Mini bottle', kind: 'bottle', d: 5.5, h: 19 }) },
   { name: 'Candle jar', make: () => ({ name: 'Candle jar', kind: 'cylinder', d: 9, h: 10 }) },
   { name: 'Ball', make: () => ({ name: 'Ball', kind: 'ball', d: 22 }) },
 ];
@@ -61,6 +62,7 @@ const DIM_FIELDS: Record<GiftKind, { key: string; label: string }[]> = {
   box: [{ key: 'l', label: 'Length' }, { key: 'w', label: 'Width' }, { key: 'h', label: 'Height' }],
   cylinder: [{ key: 'd', label: 'Diameter' }, { key: 'h', label: 'Length' }],
   ball: [{ key: 'd', label: 'Diameter' }],
+  bottle: [{ key: 'd', label: 'Widest diameter' }, { key: 'h', label: 'Height' }],
 };
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -109,6 +111,7 @@ function renderForm() {
           <option value="box" ${g.kind === 'box' ? 'selected' : ''}>Box</option>
           <option value="cylinder" ${g.kind === 'cylinder' ? 'selected' : ''}>Tube / cylinder</option>
           <option value="ball" ${g.kind === 'ball' ? 'selected' : ''}>Ball</option>
+          <option value="bottle" ${g.kind === 'bottle' ? 'selected' : ''}>Bottle</option>
         </select>
         <button type="button" class="remove" data-remove aria-label="Remove ${esc(g.name || 'gift')}">✕</button>
       </div>
@@ -148,12 +151,13 @@ function setUnit(u: Unit) {
 }
 
 function changeKind(g: Gift, kind: GiftKind): Gift {
-  const dims = g.kind === 'box' ? [g.l, g.w, g.h] : g.kind === 'cylinder' ? [g.d, g.h] : [g.d];
+  const dims = g.kind === 'box' ? [g.l, g.w, g.h] : g.kind === 'ball' ? [g.d] : [g.d, g.h];
   const big = Math.max(...dims), small = Math.min(...dims);
   switch (kind) {
     case 'box': return { id: g.id, name: g.name, kind, l: big, w: small, h: small };
     case 'cylinder': return { id: g.id, name: g.name, kind, d: small, h: big };
     case 'ball': return { id: g.id, name: g.name, kind, d: big };
+    case 'bottle': return { id: g.id, name: g.name, kind, d: small, h: big };
   }
 }
 
@@ -241,7 +245,7 @@ function update() {
     return;
   }
 
-  const items = valid.map((g) => ({ giftId: g.id, options: wrapOptions(g, al) }));
+  const items = valid.map((g) => ({ giftId: g.id, options: wrapOptions(g, al, rulerStep(u)) }));
   const r: PackResult = pack(items, length, width, { sameOrientation: state.sameOrientation });
   const placedArea = r.placements.reduce((s, p) => s + p.w * p.h, 0);
   const giftArea = r.placements.reduce((s, p) => s + surfaceArea(valid.find((g) => g.id === p.giftId)!), 0);
@@ -266,7 +270,7 @@ function update() {
         <p>Enter every measurement to plan this one.</p></article>`;
     }
     if (r.placements.some((x) => x.giftId === g.id)) return '';
-    const opts = wrapOptions(g, al);
+    const opts = wrapOptions(g, al, rulerStep(u));
     const small = smallestOption(opts);
     const alone = opts.some((o) => fitsAlone(o, length, width));
     const why = alone
@@ -345,7 +349,7 @@ function renderFolding(r: PackResult, meta: Map<string, PieceMeta>) {
     'Scissors',
     'Clear tape',
     ...(gift.kind === 'cylinder' ? ['A sticker for each end (or more tape)'] : []),
-    ...(gift.kind === 'ball' ? ['Ribbon'] : []),
+    ...(gift.kind === 'ball' || gift.kind === 'bottle' ? ['Ribbon'] : []),
     'A clear, flat table',
   ];
   setHTML($('#sel-title'), `<span class="key" style="background:${m.color}">${m.key}</span>${esc(m.name)}`);

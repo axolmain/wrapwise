@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ballOption, boxOptions, cylinderOption } from './wrap';
+import { ballOption, bottleOption, boxOptions, cylinderOption, snapOption, wrapOptions } from './wrap';
 import { fitsAlone, pack } from './pack';
 import { fmt } from './format';
 
@@ -38,6 +38,38 @@ describe('cylinder and ball', () => {
     const o = ballOption({ id: 'b', name: '', kind: 'ball', d: 10 }, { overlap: 2, endExtra: 0 });
     expect(o.around).toBeCloseTo(Math.PI * 10);
     expect(o.along).toBeCloseTo(o.around);
+  });
+});
+
+describe('bottle', () => {
+  it('rolls like a tube, pleats half the width at the base and leaves a tuft one width tall at the top', () => {
+    const o = bottleOption({ id: 'b', name: '', kind: 'bottle', d: 6, h: 20 }, al);
+    expect(o.around).toBeCloseTo(Math.PI * 6 + 2);
+    expect(o.layout).toEqual({ kind: 'bottle', d: 6, h: 20, base: 4, top: 7 });
+    expect(o.along).toBeCloseTo(4 + 20 + 7);
+  });
+});
+
+describe('ruler snapping', () => {
+  it('rounds pieces up to whole ruler steps and keeps the geometry adding up', () => {
+    const raw = cylinderOption({ id: 'c', name: '', kind: 'cylinder', d: 9, h: 10 }, al);
+    const o = snapOption(raw, 0.5);
+    expect(o.around % 0.5).toBeCloseTo(0);
+    expect(o.along % 0.5).toBeCloseTo(0);
+    expect(o.around).toBeGreaterThanOrEqual(raw.around);
+    expect(o.around - o.overlap).toBeCloseTo(raw.around - raw.overlap);
+    expect(o.along - 2 * o.endFlap).toBeCloseTo(10);
+  });
+
+  it('snaps every option when given a step, so packed cuts land on ruler marks', () => {
+    const gifts = [
+      { id: 'a', name: '', kind: 'box' as const, l: 23.3, w: 15.1, h: 7.7 },
+      { id: 'b', name: '', kind: 'bottle' as const, d: 5.4, h: 19 },
+    ];
+    const r = pack(gifts.map((g) => ({ giftId: g.id, options: wrapOptions(g, al, 0.125) })), 120, 70, { sameOrientation: false });
+    for (const c of r.cuts) for (const v of [c.x1, c.x2, c.y1, c.y2]) {
+      expect(Math.abs(v * 8 - Math.round(v * 8))).toBeLessThan(1e-6);
+    }
   });
 });
 

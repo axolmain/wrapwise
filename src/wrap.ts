@@ -11,7 +11,8 @@ export type Unit = 'cm' | 'in';
 export type Gift =
   | { id: string; name: string; kind: 'box'; l: number; w: number; h: number }
   | { id: string; name: string; kind: 'cylinder'; d: number; h: number }
-  | { id: string; name: string; kind: 'ball'; d: number };
+  | { id: string; name: string; kind: 'ball'; d: number }
+  | { id: string; name: string; kind: 'bottle'; d: number; h: number };
 
 export type GiftKind = Gift['kind'];
 
@@ -32,7 +33,14 @@ export interface Allowances {
 export interface BoxLayout { kind: 'box'; a: number; b: number; c: number }
 export interface CylinderLayout { kind: 'cylinder'; d: number; h: number }
 export interface BallLayout { kind: 'ball'; d: number }
-export type Layout = BoxLayout | CylinderLayout | BallLayout;
+/**
+ * A bottle lying on its side, base towards the start of the piece.
+ * - `d`, `h`: diameter at the widest part and full height.
+ * - `base`: paper past the base, pleated shut like a tube's end.
+ * - `top`: paper past the top of the neck, gathered and tied.
+ */
+export interface BottleLayout { kind: 'bottle'; d: number; h: number; base: number; top: number }
+export type Layout = BoxLayout | CylinderLayout | BallLayout | BottleLayout;
 
 export interface WrapOption {
   giftId: string;
@@ -122,16 +130,57 @@ export function ballOption(gift: Extract<Gift, { kind: 'ball' }>, al: Allowances
   };
 }
 
-export function wrapOptions(gift: Gift, al: Allowances): WrapOption[] {
-  switch (gift.kind) {
-    case 'box': return boxOptions(gift, al);
-    case 'cylinder': return [cylinderOption(gift, al)];
-    case 'ball': return [ballOption(gift, al)];
-  }
+/**
+ * Paper for a bottle: rolled like a tube, with the base pleated shut and the
+ * paper above the neck gathered and tied with ribbon.
+ *
+ * Wrapping guides agree on the method but not on how much paper to leave at
+ * the top (from "enough to gather" to 8 in for a wine bottle). The paper
+ * already covers the shoulder and neck, so the top only needs a tuft to tie
+ * and fan out: one bottle width, plus the end extra. The base is pleated in
+ * to the centre like a tube's end: half the width plus the extra.
+ */
+export function bottleOption(gift: Extract<Gift, { kind: 'bottle' }>, al: Allowances): WrapOption {
+  const base = gift.d / 2 + al.endExtra;
+  const top = gift.d + al.endExtra;
+  return {
+    giftId: gift.id,
+    around: Math.PI * gift.d + al.overlap,
+    along: base + gift.h + top,
+    endFlap: base,
+    overlap: al.overlap,
+    layout: { kind: 'bottle', d: gift.d, h: gift.h, base, top },
+  };
+}
+
+/**
+ * Round a piece up to whole ruler steps (0.5 cm or ⅛ in), so every edge and
+ * cut in the plan falls on a mark and reads the same wherever it is printed.
+ * The extra goes into the overlap and the end flaps.
+ */
+export function snapOption(o: WrapOption, step: number): WrapOption {
+  const up = (v: number) => Math.ceil(v / step - 1e-9) * step;
+  const around = up(o.around), along = up(o.along);
+  const ea = around - o.around, eb = along - o.along;
+  const l = o.layout;
+  if (l.kind === 'ball') return { ...o, around, along, endFlap: o.endFlap + Math.max(ea, eb) / 2 };
+  if (l.kind === 'bottle') return { ...o, around, along, overlap: o.overlap + ea, layout: { ...l, top: l.top + eb } };
+  return { ...o, around, along, overlap: o.overlap + ea, endFlap: o.endFlap + eb / 2 };
+}
+
+/** The ruler step plans are rounded to, in the given unit. */
+export const rulerStep = (unit: Unit) => (unit === 'cm' ? 0.5 : 0.125);
+
+export function wrapOptions(gift: Gift, al: Allowances, step = 0): WrapOption[] {
+  const opts = gift.kind === 'box' ? boxOptions(gift, al)
+    : gift.kind === 'cylinder' ? [cylinderOption(gift, al)]
+    : gift.kind === 'bottle' ? [bottleOption(gift, al)]
+    : [ballOption(gift, al)];
+  return step > 0 ? opts.map((o) => snapOption(o, step)) : opts;
 }
 
 export function giftIsValid(g: Gift): boolean {
-  const vals = g.kind === 'box' ? [g.l, g.w, g.h] : g.kind === 'cylinder' ? [g.d, g.h] : [g.d];
+  const vals = g.kind === 'box' ? [g.l, g.w, g.h] : g.kind === 'ball' ? [g.d] : [g.d, g.h];
   return vals.every((v) => Number.isFinite(v) && v > EPS);
 }
 
@@ -141,5 +190,7 @@ export function surfaceArea(g: Gift): number {
     case 'box': return 2 * (g.l * g.w + g.w * g.h + g.l * g.h);
     case 'cylinder': return Math.PI * g.d * g.h + (Math.PI * g.d * g.d) / 2;
     case 'ball': return Math.PI * g.d * g.d;
+    // Roughly a tube: the shoulder and neck are smaller, the closed base is not.
+    case 'bottle': return Math.PI * g.d * g.h + (Math.PI * g.d * g.d) / 4;
   }
 }
