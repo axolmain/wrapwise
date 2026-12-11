@@ -31,5 +31,21 @@
 ## Ideas
 
 - Diagonal (Japanese-style) wrapping for boxes on square sheets.
+- "Cleanest wrap" mode: for each gift, compare non-rectangular cuts with the
+  plain rectangle and pick the neatest result, weighing paper used, bulk at
+  the folds, how hard it is to fold, and whether the offcuts are still usable.
+  Candidates:
+  - Ball: a circle instead of a square for the gathered style (no corner
+    bulk; the corners are about 21% of the square), or petal (orange-peel)
+    gores, which need no gathering but are fiddly.
+  - Tube or short cylinder: a rectangle with tabbed ends plus two end-cap
+    circles instead of pleating.
+  - Box: trimmed end-flap corners for flatter ends, the diagonal (Japanese)
+    wrap, or a cross-shaped net (least paper, exact faces).
+  - Bottle: a shaped or fringed top tuft.
+
+  Packing: a circle can stay on the straight-cut plan by placing it in its own
+  square and cutting it out as an extra step. Petals and nets would mean
+  giving up straight guillotine cuts.
 - Triangular prisms and other shapes.
 - Load the 3D guide lazily in the planner as well.

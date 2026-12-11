@@ -93,6 +93,13 @@ subfolder on another static host: upload `dist/`.
 
 ## Ideas not built yet
 
+- A "cleanest wrap" mode that compares shaped cuts with the plain rectangle
+  for each gift and picks the neatest, weighing paper used, bulk at the
+  folds, how hard it is to fold and whether offcuts are still usable: a
+  circle for a gathered ball (no corner bulk) or petal gores, end-cap circles
+  for tubes, trimmed end-flap corners or a cross-shaped net for boxes, and a
+  shaped top tuft for bottles. A circle can stay on the straight-cut plan as
+  an extra cut inside its own square; petals and nets cannot.
 - Diagonal (Japanese-style) wrapping, which can fit a box on a square sheet
   that is too narrow for the usual method
 - Triangular prisms and other shapes
