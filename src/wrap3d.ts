@@ -179,9 +179,11 @@ export function flap(
 }
 
 /** A dashed texture: one dash and one gap across, repeated along a strip. */
-let dashTex: THREE.CanvasTexture | null = null;
+let dashTex: THREE.Texture | null = null;
 function dashTexture() {
   if (dashTex) return dashTex;
+  // No page (a geometry check under Node): the dashes are never drawn.
+  if (typeof document === 'undefined') return (dashTex = new THREE.Texture());
   const c = document.createElement('canvas');
   c.width = 64; c.height = 4;
   const g = c.getContext('2d')!;
@@ -1296,7 +1298,8 @@ function printPattern(group: THREE.Object3D, scale = 1, offset = 0) {
 /** Cardboard, by face: the long sides, the top and bottom, the short ends. */
 let cartonMaps: THREE.Texture[] | undefined;
 const cartonFaces = () => (cartonMaps ??= [cartonFront, cartonTop, cartonSide].map((src) => {
-  const t = new THREE.TextureLoader().load(src);
+  // No page (a geometry check under Node): nothing to load a picture into.
+  const t = typeof document === 'undefined' ? new THREE.Texture() : new THREE.TextureLoader().load(src);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t as THREE.Texture;
@@ -1321,6 +1324,67 @@ function beachBall(r: number) {
 function shadowed<T extends THREE.Object3D>(obj: T): T {
   obj.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   return obj;
+}
+
+// ---------- a rig without a renderer ----------
+
+/** A gift's rig on its own: no renderer, textures or cutting step. For geometry checks (see coverage.ts). */
+export interface BareRig {
+  group: THREE.Group;
+  /** What the paper and the gift both sit in: the gift's own coordinates once it is set down. */
+  frame: THREE.Object3D;
+  /** The sheet of paper: its meshes' positions in here, at step 0, are the flat sheet. */
+  paper: THREE.Group;
+  /** One mesh per piece of paper (the inside faces; the outside faces share their geometry). */
+  sheets: THREE.Mesh[];
+  /** Rig units per centimetre. */
+  s: number;
+  /** The paper's drawn thickness, in rig units. */
+  eps: number;
+  /** Steps, numbered as in WrapPlayer: step 1 is the cut, which moves nothing here. */
+  stepCount: number;
+  /** Put the rig at the end of step k (0 or 1: the flat sheet). */
+  pose(k: number): void;
+}
+
+/**
+ * Build a gift's rig without a WebGL renderer or a page, so its folded paper
+ * can be measured under Node. Sizes match WrapPlayer.load: keep the two in step.
+ */
+export function bareRig(o: WrapOption): BareRig {
+  const s = 10 / Math.max(o.around, o.along);
+  const eps = 0.012;
+  const tile = 10 / 4.5;
+  const real: Real = { hem: 1 * s, tapeLen: 5 * s, tapeWid: 1.9 * s };
+  const plain = (side: THREE.Side) => new THREE.MeshBasicMaterial({ side });
+  const m: Mats = {
+    inside: plain(THREE.FrontSide), outside: plain(THREE.BackSide),
+    gift: plain(THREE.FrontSide), accent: plain(THREE.DoubleSide), tape: plain(THREE.DoubleSide),
+  };
+  const l = o.layout;
+  const rig = l.kind === 'box' ? boxRig(o, s, m, eps, real)
+    : l.kind === 'cylinder' ? cylinderRig(o, s, m, eps, real)
+    : l.kind === 'bottle' ? bottleRig(o, s, m, eps, tile)
+    : l.style === 'candy' ? candyRig(o, s, m, eps, tile)
+    : ballRig(o, s, m, eps, tile);
+  const sheets: THREE.Mesh[] = [];
+  rig.paper.traverse((obj) => { if (obj instanceof THREE.Mesh && obj.material === m.inside) sheets.push(obj); });
+  const poses: Pose[] = [rig.init, rig.init];
+  for (const st of rig.steps) {
+    const next = { ...poses[poses.length - 1] };
+    for (const mv of st.moves) next[mv.ch] = mv.to;
+    poses.push(next);
+  }
+  return {
+    group: rig.group, frame: rig.paper.parent!, paper: rig.paper, sheets, s, eps,
+    stepCount: rig.steps.length + 1,
+    pose(k) {
+      const pose = poses[Math.max(0, Math.min(poses.length - 1, Math.round(k)))];
+      for (const [name, v] of Object.entries(pose)) rig.ch[name]?.(v);
+      for (const u of rig.updates) u();
+      rig.group.updateMatrixWorld(true);
+    },
+  };
 }
 
 // ---------- player ----------
