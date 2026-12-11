@@ -1,5 +1,7 @@
 # Wrapwise
 
+[![Test and deploy](https://github.com/axolmain/wrapwise/actions/workflows/deploy.yml/badge.svg)](https://github.com/axolmain/wrapwise/actions/workflows/deploy.yml)
+
 Enter your gifts and the size of your wrapping paper. Wrapwise shows where
 to cut the paper, in which order, and how to wrap each piece, one step at a
 time. It uses as little of the roll as it can.
