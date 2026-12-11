@@ -100,8 +100,14 @@ subfolder on another static host: upload `dist/`.
   for tubes, trimmed end-flap corners or a cross-shaped net for boxes, and a
   shaped top tuft for bottles. A circle can stay on the straight-cut plan as
   an extra cut inside its own square; petals and nets cannot.
-- Diagonal (Japanese-style) wrapping, which can fit a box on a square sheet
-  that is too narrow for the usual method
+- More wrapping styles, roughly in order: the diagonal (Japanese
+  department-store) wrap, which needs less paper and can fit a box on a
+  square sheet too narrow for the usual method; decorative pleats; the
+  kimono wrap; a pleated diagonal; a spiral wrap for tubes from long, thin
+  offcuts; a colour block or belly band from an offcut; an envelope fold for
+  cards; a bow or rosette folded from scraps; and a shirt-and-tie novelty
+  wrap. Harder: twist-top or pinwheel wraps for square boxes, and furoshiki
+  fabric wraps.
 - Triangular prisms and other shapes
 
 ## License

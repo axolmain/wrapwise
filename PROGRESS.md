@@ -30,7 +30,6 @@
 
 ## Ideas
 
-- Diagonal (Japanese-style) wrapping for boxes on square sheets.
 - "Cleanest wrap" mode: for each gift, compare non-rectangular cuts with the
   plain rectangle and pick the neatest result, weighing paper used, bulk at
   the folds, how hard it is to fold, and whether the offcuts are still usable.
@@ -49,3 +48,27 @@
   giving up straight guillotine cuts.
 - Triangular prisms and other shapes.
 - Load the 3D guide lazily in the planner as well.
+
+More wrapping styles, roughly in the order worth adding:
+
+1. Diagonal (Japanese department-store) wrap: one clean diagonal seam, no
+   bulky ends, and less paper. There is a known formula for the smallest
+   sheet. Its folds don't line up with the box's edges, so the animation
+   needs new rigs.
+2. Decorative pleats: accordion pleats across the top before wrapping. Each
+   pleat takes twice its depth in extra paper.
+3. Kimono wrap: one edge folded back and crossed over in a V. Best with
+   double-sided or two-colour paper.
+4. Pleated diagonal: a diagonal wrap with pleats along the seam.
+5. Spiral wrap for tubes: a strip wound at an angle, which can use up long,
+   thin offcuts.
+6. Colour block or belly band: a contrasting band around the middle, which
+   can come from an offcut.
+7. Envelope or pouch fold for flat gifts like cards and gift cards.
+8. A bow or rosette folded from offcuts, as a separate "make a bow from your
+   scraps" extra.
+9. Shirt-and-tie novelty wrap.
+
+Harder, but worth listing: twist-top or pinwheel wraps for square boxes, and
+furoshiki fabric wraps (easy to size, about three times the box, but they need
+cloth-like animation).
