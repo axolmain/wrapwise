@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Enter your gifts and your wrapping paper. See exactly where to cut and how to fold each piece." />
+    <title>Gift wrap planner</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%2323574A'/><rect x='6' y='9' width='20' height='16' fill='%23F4CF6B'/><path d='M16 9v16M6 15h20' stroke='%23E23B33' stroke-width='2.5'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Gift wrap planner</h1>
+      <p>Enter your gifts and your paper. See where to cut and how to fold each piece, with as little paper as possible.</p>
+    </header>
+
+    <div class="layout">
+      <form id="inputs" class="inputs" onsubmit="return false">
+        <div class="units" role="group" aria-label="Units">
+          <button type="button" id="unit-cm" aria-pressed="true">cm</button>
+          <button type="button" id="unit-in" aria-pressed="false">inches</button>
+        </div>
+
+        <fieldset>
+          <legend>Your paper</legend>
+          <div id="paper-fields"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your gifts</legend>
+          <ul id="gift-list" class="gift-list"></ul>
+          <button type="button" id="add-gift" class="add">Add a gift</button>
+          <p class="quick">Or add a common one:</p>
+          <div id="presets" class="presets"></div>
+        </fieldset>
+
+        <details class="allowances">
+          <summary>Extra paper for taping and folding</summary>
+          <div id="allowance-fields"></div>
+          <p class="note">The seam overlap is how far the paper wraps past itself where you tape it. Each folded end needs half the height of the end it covers, plus the extra here.</p>
+        </details>
+
+        <details class="tips">
+          <summary>Before you cut</summary>
+          <ul>
+            <li>Measure the gift, not the shelf it came off. Round up rather than down.</li>
+            <li>Soft or odd-shaped gifts wrap more neatly in a box first.</li>
+            <li>Thick or foil paper doesn’t pleat well. For tubes and balls, tissue paper is easier.</li>
+            <li>The extra on each end covers wobbly scissors. With a cutter and a straight edge you can turn it down.</li>
+          </ul>
+        </details>
+
+        <button type="button" id="reset" class="reset">Start over with the examples</button>
+      </form>
+
+      <main class="results">
+        <div id="results" aria-live="polite"></div>
+
+        <section id="folding" class="folding" aria-labelledby="fold-title" hidden>
+          <h2 id="fold-title">Folding each piece</h2>
+          <div id="gift-tabs" class="tabs" role="tablist" aria-label="Gift to show"></div>
+          <div class="stage">
+            <div class="viewport">
+              <div class="screen">
+              <div id="viewer3d" class="viewer3d" aria-label="3D animation of the folding steps. Drag to look around."></div>
+              <div id="flatplan" class="flatplan" hidden></div>
+              <div class="view-toggle" role="group" aria-label="View">
+                <button type="button" data-view="3d" aria-pressed="true">3D</button>
+                <button type="button" data-view="flat" aria-pressed="false">Flat plan</button>
+              </div>
+              </div>
+              <div id="caption" class="caption">
+                <div id="progress" class="progress" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0"></div>
+                <div class="caption-body" aria-live="polite">
+                  <p id="caption-label" class="caption-label"></p>
+                  <div id="caption-text" class="caption-text"></div>
+                </div>
+                <div class="caption-controls">
+                  <button type="button" id="prev">Back</button>
+                  <button type="button" id="replay">Replay</button>
+                  <button type="button" id="next" class="primary">Start</button>
+                  <span class="spacer"></span>
+                  <label class="slow"><input type="checkbox" id="slow" /> Slow</label>
+                  <button type="button" id="playpause" class="quiet">Play all</button>
+                </div>
+              </div>
+            </div>
+            <div class="side">
+              <h3 id="sel-title" class="sel-title"></h3>
+              <p id="sel-size" class="cut-size"></p>
+              <p class="side-hint">Tap any step to watch just that part.</p>
+              <ol id="sel-steps" class="steps steps-nav"></ol>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
