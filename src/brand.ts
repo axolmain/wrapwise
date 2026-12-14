@@ -6,6 +6,6 @@
 
 export const brand = {
   name: 'Wrapwise',
-  tagline: 'Gift wrap planner',
+  tagline: 'Gift wrapping guide',
   description: 'Measure your gifts, plan straight cuts and follow a wrapping guide made for your gifts. No account needed.',
 } as const;

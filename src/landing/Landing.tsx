@@ -67,7 +67,7 @@ export function Landing() {
   return <>
     <header className="lp-header">
       <Logo />
-      <a className="lp-link" href={PLANNER}>{returning ? 'Continue your plan' : 'Open the planner'}</a>
+      <a className="lp-link" href={PLANNER}>{returning ? 'Continue your plan' : 'Start wrapping'}</a>
     </header>
 
     <main>
@@ -99,7 +99,7 @@ export function Landing() {
             <p className="demo-result" aria-live="polite">
               {!ok ? 'Enter all three sizes to see the piece you need.'
                 : fits && piece ? <>Cut a piece <strong>{dimensions([piece.around, piece.along], unit)}</strong>, rounded up to your ruler marks.</>
-                : <>That box needs more than a {measure(paperFor(unit).width, unit)} roll. The planner can fit it on a bigger sheet.</>}
+                : <>That box needs more than a {measure(paperFor(unit).width, unit)} roll. Open the guide to plan it on a bigger sheet.</>}
             </p>
           </div>
         </div>

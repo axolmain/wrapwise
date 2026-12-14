@@ -12,7 +12,7 @@ import { fresh, loadSession, saveSession, startProgress, type Session } from './
 
 function Help({ close, reset }: { close: () => void; reset: () => void }) {
   const [confirm, setConfirm] = useState(false)
-  return <Modal label="Planner help" onClose={close}>
+  return <Modal label="Help" onClose={close}>
     {confirm ? <>
       <h2>Start a new plan?</h2>
       <p>This will clear your gifts, paper measurements and progress on this device.</p>
@@ -28,7 +28,7 @@ function Help({ close, reset }: { close: () => void; reset: () => void }) {
           <img src={art[s]} alt="" /><span><strong>{shapes[s].label}</strong> {shapes[s].hint}</span>
         </li>)}
       </ul>
-      <details><summary>How does the planner work?</summary>
+      <details><summary>How does it work?</summary>
         <p>Add all your gifts, then measure your remaining paper. Check the cut plan before following the numbered cuts. The wrapping guide has a separate set of instructions for each gift.</p>
         <p>Measurements accept decimals and fractions such as 2 1/2. Choose your units before cutting: changing units recalculates the cuts using new ruler marks.</p>
       </details>

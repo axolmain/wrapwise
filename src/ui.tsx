@@ -24,7 +24,7 @@ export function Header({ stage, go, help }: { stage: number; go: (n: number) => 
   return <header className="site-header">
     <div className="header-inner">
       <Logo href="../" />
-      <nav aria-label="Wrapping planner steps">
+      <nav aria-label="Wrapping steps">
         <ol className="stepper flex items-center">
           {stages.map((item, i) => <li key={item} className={cn('flex items-center', i === stage && 'active', i < stage && 'done')}>
             {i !== 0 && <span className="connector" aria-hidden="true" />}
