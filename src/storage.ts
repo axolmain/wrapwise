@@ -81,6 +81,31 @@ export function loadSession(storage: Pick<Storage, 'getItem'> = localStorage): S
   return fresh()
 }
 
+/** Same values, ignoring the keys in `skip`. */
+const same = (a: object, b: object, skip: string[] = []) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k =>
+    skip.includes(k) || (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k])
+
+/**
+ * Whether a session holds anything the person entered. The planner saves the
+ * blank start as soon as it opens, so a saved session alone doesn't mean
+ * someone has gifts to come back to.
+ */
+export function started(s: Session) {
+  const blank = s.gifts.length === 1 && same(s.gifts[0], makeGift(1), ['id'])
+  const paper = same(s.paper, paperFor('cm')) || same(s.paper, paperFor('in'))
+  return s.stage > 0 || !blank || !paper
+}
+
+/** How many gifts this browser has saved that are worth coming back to: 0 if none. */
+export function savedGifts(storage: Pick<Storage, 'getItem'> = localStorage) {
+  try {
+    if (!storage.getItem(STORAGE_KEY) && !storage.getItem(OLD_STORAGE_KEY)) return 0
+    const s = loadSession(storage)
+    return started(s) ? s.gifts.length : 0
+  } catch { return 0 }
+}
+
 export function saveSession(session: Session, storage: Pick<Storage, 'setItem'> = localStorage) {
   storage.setItem(STORAGE_KEY, JSON.stringify(session))
 }

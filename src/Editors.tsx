@@ -74,7 +74,7 @@ export function GiftTabs({ gifts, index, select, remove }: { gifts: Gift[]; inde
     </button>}
     {confirming && <Modal label="Remove gift" onClose={() => setConfirming(false)}>
       <h2>Remove this gift?</h2>
-      <p>{gifts[index].name || 'This gift'} will be removed from the plan.</p>
+      <p>{gifts[index].name || 'This gift'} will be removed from your list.</p>
       <div className="dialog-actions">
         <button type="button" className="secondary" onClick={() => setConfirming(false)}>Cancel</button>
         <button type="button" className="primary" onClick={() => { setConfirming(false); remove?.() }}>Remove gift</button>

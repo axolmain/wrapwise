@@ -220,8 +220,8 @@ export function Result({ plan, again, restart }: { plan: Plan; again: () => void
     <Heading title="All wrapped up!" subtitle={`${count === 1 ? 'Your gift is' : `Your ${count} gifts are`} ready to give.`} />
     {plan.excluded.length > 0 && <p>Still need paper for: {plan.excluded.map(v => v.piece.gift.name).join(', ')}.</p>}
     <div className="flex flex-wrap justify-center gap-3">
-      <button className="secondary" onClick={again}>Review guide</button>
-      <button className="primary" onClick={restart}>Start a new plan <ArrowRight size={19} /></button>
+      <button className="secondary" onClick={restart}>Start over with new gifts</button>
+      <button className="primary" onClick={again}>Review guide <ArrowRight size={19} /></button>
     </div>
   </div>
 }

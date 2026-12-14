@@ -5,17 +5,15 @@ import { brand } from '../brand'
 import { PaperMap } from '../Diagram'
 import { dimensions, measure, paperFor, presets, valid, type Gift, type Shape, type Unit } from '../model'
 import { makePlan, type Plan } from '../planner'
-import { loadSession, OLD_STORAGE_KEY, STORAGE_KEY } from '../storage'
+import { loadSession, savedGifts } from '../storage'
 import { Logo, MeasurementField, UnitSwitch } from '../ui'
 
 const HeroDemo = lazy(() => import('./HeroDemo'))
 
 /** Where the planner lives, relative to this page. */
 const PLANNER = 'plan/'
-
-function savedPlan() {
-  try { return !!(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(OLD_STORAGE_KEY)) } catch { return false }
-}
+/** Opens the planner asking to clear the saved gifts. */
+const START_OVER = 'plan/?new'
 
 /** A section break drawn like a cut line on the plan. */
 function CutLine() {
@@ -43,8 +41,12 @@ export function Landing() {
   // A box with round sizes in whichever unit the visitor starts in.
   const [box, setBox] = useState(() => unit === 'cm' ? { length: 30, width: 20, height: 10 }
     : { length: 12 * 2.54, width: 8 * 2.54, height: 4 * 2.54 })
-  const returning = useMemo(savedPlan, [])
-  const cta = returning ? 'Continue your plan' : 'Plan your wrapping'
+  const saved = useMemo(() => savedGifts(), [])
+  const returning = saved > 0
+  const cta = returning ? 'Pick up where you left off' : 'Start wrapping'
+  const restart = returning && <p className="hero-note">
+    {saved === 1 ? '1 gift' : `${saved} gifts`} saved on this device. <a href={START_OVER}>Start with new gifts</a>
+  </p>
 
   // The demo keeps showing the last box that fits while a size is half typed.
   const last = useRef<Plan | null>(null)
@@ -67,7 +69,7 @@ export function Landing() {
   return <>
     <header className="lp-header">
       <Logo />
-      <a className="lp-link" href={PLANNER}>{returning ? 'Continue your plan' : 'Start wrapping'}</a>
+      <a className="lp-link" href={PLANNER}>{returning ? 'Your gifts' : 'Start wrapping'}</a>
     </header>
 
     <main>
@@ -79,7 +81,7 @@ export function Landing() {
             straight cuts that waste as little as possible, and shows each fold in 3D.
           </p>
           <a className="lp-cta" href={PLANNER}>{cta}</a>
-          <p className="hero-note">Free, no account, works on your phone.</p>
+          {restart || <p className="hero-note">Free, no account, works on your phone.</p>}
         </div>
 
         <div className="demo">
@@ -156,12 +158,13 @@ export function Landing() {
         <div className="lp-wrap closing-inner">
           <img src={art.present} alt="" />
           <div>
-            <h2 id="closing-title" className="lp-h2">Your plan stays with you</h2>
+            <h2 id="closing-title" className="lp-h2">Your gifts stay with you</h2>
             <p>
               No account and no sign-up. Your gifts and progress are saved in this browser only,
               and once the page has loaded it works without a connection.
             </p>
             <a className="lp-cta" href={PLANNER}>{cta}</a>
+            {restart}
           </div>
         </div>
       </section>

@@ -8,16 +8,17 @@ import { makeGift, shapes, validGift, validPaper, type Gift } from './model'
 import { makePlan } from './planner'
 import { Header, Heading, Modal, stages, UnitSwitch } from './ui'
 import { Result, Wrap } from './WrapGuide'
-import { fresh, loadSession, saveSession, startProgress, type Session } from './storage'
+import { fresh, loadSession, saveSession, started, startProgress, type Session } from './storage'
 
-function Help({ close, reset }: { close: () => void; reset: () => void }) {
-  const [confirm, setConfirm] = useState(false)
-  return <Modal label="Help" onClose={close}>
+/** Help, or straight to the start-over question when `asking`. */
+function Help({ close, reset, asking = false }: { close: () => void; reset: () => void; asking?: boolean }) {
+  const [confirm, setConfirm] = useState(asking)
+  return <Modal label={asking ? 'Start over' : 'Help'} onClose={close}>
     {confirm ? <>
-      <h2>Start a new plan?</h2>
-      <p>This will clear your gifts, paper measurements and progress on this device.</p>
+      <h2>Start over with new gifts?</h2>
+      <p>This clears your gifts, paper measurements and progress on this device.</p>
       <div className="dialog-actions">
-        <button className="secondary" onClick={() => setConfirm(false)}>Cancel</button>
+        <button className="secondary" onClick={() => asking ? close() : setConfirm(false)}>Cancel</button>
         <button className="primary" onClick={reset}>Start over</button>
       </div>
     </> : <>
@@ -33,8 +34,8 @@ function Help({ close, reset }: { close: () => void; reset: () => void }) {
         <p>Measurements accept decimals and fractions such as 2 1/2. Choose your units before cutting: changing units recalculates the cuts using new ruler marks.</p>
       </details>
       <details><summary>Controls and accessibility</summary><p>Drag a 3D view or focus it and use the arrow keys. Press Home to reset it. In the guide, use left and right arrows outside the view to change steps. System reduced motion preferences are respected.</p></details>
-      <details><summary>Where is my plan saved?</summary><p>Only in this browser, on this device. No account or internet connection is needed after the page loads. Private browsing or clearing site data may remove it.</p></details>
-      <button type="button" className="reset-link inline-flex items-center gap-2" onClick={() => setConfirm(true)}><RefreshCcw size={15} />Start a new plan</button>
+      <details><summary>Where are my gifts saved?</summary><p>Only in this browser, on this device. No account or internet connection is needed after the page loads. Private browsing or clearing site data may remove it.</p></details>
+      <button type="button" className="reset-link inline-flex items-center gap-2" onClick={() => setConfirm(true)}><RefreshCcw size={15} />Start over with new gifts</button>
     </>}
   </Modal>
 }
@@ -42,6 +43,8 @@ function Help({ close, reset }: { close: () => void; reset: () => void }) {
 export default function App() {
   const [session, setSession] = useState(() => loadSession())
   const [saved, setSaved] = useState(true)
+  // The landing page's "Start with new gifts" link opens with ?new.
+  const [asking, setAsking] = useState(() => new URLSearchParams(location.search).has('new') && started(session))
   const [help, setHelp] = useState(false)
   const [warning, setWarning] = useState('')
   const { unit, stage, gifts, giftIndex, paper } = session
@@ -50,6 +53,10 @@ export default function App() {
   const lastStage = useRef(stage)
   const planning = stage >= 2
   const plan = useMemo(() => planning ? makePlan(gifts, paper, unit) : null, [gifts, paper, unit, planning])
+
+  useEffect(() => {
+    if (location.search) history.replaceState(null, '', location.pathname)
+  }, [])
 
   useEffect(() => {
     try {
@@ -127,7 +134,7 @@ export default function App() {
         {stage === 2 && plan && <CutPlan plan={plan} checked={session.checked} change={checked => update({ checked })} />}
         {stage === 3 && plan && <Wrap giftIndex={session.wrapping} step={session.step} plan={plan} go={go}
           jump={(wrapping, step) => update({ wrapping, step })} helpOpen={help} />}
-        {stage === 4 && plan && <Result plan={plan} again={() => update({ stage: 3, step: 0, wrapping: 0 })} restart={() => setSession(fresh(session.unit))} />}
+        {stage === 4 && plan && <Result plan={plan} again={() => update({ stage: 3, step: 0, wrapping: 0 })} restart={() => setAsking(true)} />}
       </motion.div>
       {warning && <p className="warning flex gap-2 items-center" role="alert"><TriangleAlert size={18} />{warning}</p>}
       {stage < 3 && <div className="bottom-bar flex items-center justify-between">
@@ -142,6 +149,7 @@ export default function App() {
         </button>
       </div>}
     </main>
-    {help && <Help close={() => setHelp(false)} reset={() => { setSession(fresh(session.unit)); setWarning(''); setHelp(false) }} />}
+    {(help || asking) && <Help asking={asking} close={() => { setHelp(false); setAsking(false) }}
+      reset={() => { setSession(fresh(session.unit)); setWarning(''); setHelp(false); setAsking(false) }} />}
   </MotionConfig>
 }

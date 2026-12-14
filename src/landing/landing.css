@@ -201,3 +201,11 @@
   .lp-cta, .lp-link { transition: none; }
 }
 
+
+.hero-note a, .closing .hero-note a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hero-note a:hover { color: #c4472a; }

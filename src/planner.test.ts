@@ -4,7 +4,7 @@ import { defaultUnit, dimensions, format, initialPaper, makeGift, mark, parseVal
 import { lessons } from './lessons'
 import { cutsFor, EXACT_LIMIT, makePlan, minTrim, paperOptions, type Plan, type Rect } from './planner'
 import { pack } from './pack'
-import { fresh, loadSession, migrate, OLD_STORAGE_KEY, STORAGE_KEY } from './storage'
+import { fresh, loadSession, migrate, OLD_STORAGE_KEY, savedGifts, STORAGE_KEY } from './storage'
 
 const close = (x: number, y: number) => Math.abs(x - y) < .000001
 const same = (r: Rect, s: Rect) => close(r.x, s.x) && close(r.y, s.y) && close(r.l, s.l) && close(r.w, s.w)
@@ -216,4 +216,19 @@ test('New plans start in inches only where inches are the usual unit', () => {
   assert.equal(format(us.paper.width, 'in'), '30')
   assert.equal(format(us.paper.length, 'in'), '120')
   assert.equal(fresh('cm').paper.width, 76)
+})
+
+test('Only gifts someone entered count as saved, not the blank start', () => {
+  const store = (v2?: object, v1?: object) => ({
+    getItem: (k: string) => k === STORAGE_KEY && v2 ? JSON.stringify(v2) : k === OLD_STORAGE_KEY && v1 ? JSON.stringify(v1) : null,
+  })
+  assert.equal(savedGifts(store()), 0)
+  assert.equal(savedGifts(store(fresh('cm'))), 0)
+  assert.equal(savedGifts(store({ ...fresh('in'), unit: 'cm' })), 0)
+  const blank = fresh('cm')
+  assert.equal(savedGifts(store({ ...blank, stage: 1 })), 1)
+  assert.equal(savedGifts(store({ ...blank, gifts: [{ ...blank.gifts[0], length: 31 }] })), 1)
+  assert.equal(savedGifts(store({ ...blank, gifts: [...blank.gifts, makeGift(2)] })), 2)
+  assert.equal(savedGifts(store({ ...blank, paper: { ...blank.paper, length: 200 } })), 1)
+  assert.equal(savedGifts(store(undefined, { unit: 'in', paper: { length: 100, width: 30, roll: true }, overlap: 1, endExtra: 1, gifts: [{ id: 'a', name: 'Tube', kind: 'cylinder', d: 15, h: 2.5 }] })), 1)
 })

@@ -33,7 +33,7 @@ export function CutPlan({ plan, checked, change }: { plan: Plan; checked: number
   const rect = (r: Rect) => dimensions([r.l, r.w], unit)
   const offcuts = leftovers.filter(r => paper.kind === 'sheet' || r.x !== plan.length)
   const map = <PaperMap plan={plan} current={current} onChoose={selectCut} checked={checked} />
-  const print = <button type="button" className="secondary print-button" onClick={() => window.print()} aria-label="Print plan"><Printer size={17}/><span>Print plan</span></button>
+  const print = <button type="button" className="secondary print-button" onClick={() => window.print()} aria-label="Print cut plan"><Printer size={17}/><span>Print cut plan</span></button>
 
   return <div className="cut-step">
     <Heading title="Your cut plan" subtitle={summary(plan)} action={placements.length > 0 ? print : undefined} />
